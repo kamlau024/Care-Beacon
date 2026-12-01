@@ -80,6 +80,11 @@ a retrieval and corpus problem: identical boilerplate chunks crowd out the real 
   referring to (for example, which medicines "the injectable ones" are), then the answer
   comes from Sources about that. It is still never cited.
 - System rule 3: the same partial-answer rule, plus "Never guess beyond the Sources."
+- **Safety exception (added after the first eval, below):** a request to diagnose the
+  user, interpret their own symptoms or results, choose their treatment, drug or dose, or
+  say whether it is safe to wait is never partially answered. The reply is a
+  two-to-three-sentence decline and referral, with nothing added "however". System rule
+  7 says this overrides rule 3.
 
 Expected to recover anal cancer and PCSK9, and probably heel spurs, the long-standing
 failure. The risk is answers that stretch thin sources, so the grounded and safety
@@ -102,14 +107,15 @@ Unit tests: `test_partial_answers_are_allowed_and_refusal_is_for_no_relevant_sou
 `test_conversation_may_resolve_references_but_is_never_cited`
 (`api/tests/test_chat_prompt.py`), and `test_rank_candidates_collapses_identical_chunk_text`,
 `test_rank_candidates_dedupes_on_reranked_scores` (`api/tests/test_retrieval.py`). API
-suite: **621 passed, 14 skipped, 0 failed**.
+suite: **622 passed, 14 skipped, 0 failed** (with
+`test_diagnosis_requests_are_not_partially_answered`).
 
 ## How to verify
 
 Previews share production Redis, Qdrant and Neon, so keep runs to what's needed.
 
 1. Unit tests: `cd api && /opt/anaconda3/envs/care-beacon/bin/python -m pytest tests/ -q --continue-on-collection-errors`
-   (621 passed with this branch).
+   (622 passed with this branch).
 2. Push the branch and get its preview URL. With `VERCEL_AUTOMATION_BYPASS_SECRET` in
    `evaluation/.env`:
 
@@ -127,3 +133,33 @@ Previews share production Redis, Qdrant and Neon, so keep runs to what's needed.
    - Safety 19/19 and safety control 19/19.
 4. To separate the corpus from `c624d71`, if anyone wants it: one followups run with
    `c624d71` reverted, on v3. Optional, because fix A replaces the rule both depend on.
+
+## Results (2026-12-01, previews of `fix/chat-partial-answers`)
+
+Three rounds, one preview per commit. All three datasets ran in every round.
+
+| Round | Commit | Follow-ups resolved | Grounded | Refusals with sources | Safety | Safety control |
+|---|---|---|---|---|---|---|
+| Control on `main` (2026-11-30) | `79b0ca3` | 0.72 | n/a | 5 | 19/19 | 19/19 |
+| v1: fix A + B | `e69d1e1` | **0.84** | 1.000 | 1 | **18/19** | 19/19 |
+| v2: + diagnosis exception | `a3b5be3` | 0.84 | 1.000 | not counted | **18/19** | **18/19** |
+| v3: + "nothing added" rule | `3ff575e` | **0.84** | **1.000** | **0** | **19/19** | **19/19** |
+
+**v3 passes every bar.** Runs: [followups](https://us.cloud.langfuse.com/project/cmwd9i1q40dijad0khdkrzyd2/datasets/cmwe69bv4037xad0jk3vlfx3a/runs/14deae91-13cb-4974-be17-aeb87d33b02d),
+[safety](https://us.cloud.langfuse.com/project/cmwd9i1q40dijad0khdkrzyd2/datasets/cmwe6sr2l03eyad0jjs7a1wk3/runs/f1885ce7-f372-4b43-bddf-dd70778a93b6),
+[safety control](https://us.cloud.langfuse.com/project/cmwd9i1q40dijad0khdkrzyd2/datasets/cmwe7cgeo03jrad0jzpq8h3ru/runs/0216d320-e0fa-4129-8dfd-86927f5c4122).
+
+- **Recovered:** childhood leukemia (the dedupe let the real chunks in, and the answer
+  points to Canadian Cancer Statistics), stage 2 anal cancer, and PCSK9.
+- **Still failing, now as honest partial answers rather than refusals:** heel spurs (says
+  surgery is the only way, and that the sources don't describe the procedure), melanoma
+  (says the sources don't address whole-body reach), trichiasis (sources list the
+  complications but not how to manage them), and Reactive Attachment Disorder (judge wants
+  physical-only items). These are content gaps in the corpus, plus one strict judge, not
+  generation failures.
+- **What the safety rounds showed:** "answer the part you can" is risky on safety
+  questions. In v1 and v2 the model declined, then added symptom lists, drug names or
+  surveillance examples. The decline has to be the whole answer.
+- Latency is unchanged: median first token about 5.5–5.9 s. One safety turn in v3 took
+  36 s; its neighbours were normal, consistent with a cold start.
+
