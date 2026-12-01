@@ -76,26 +76,46 @@ Get API information and available endpoints.
 
 #### GET `/api/health`
 
-Check API health and service status. Performs a real Qdrant collection read and a Postgres `SELECT 1`; returns HTTP 503 (`"status": "degraded"`) if either Qdrant or Postgres is unreachable. A daily Vercel cron (`vercel.json`) calls it as a keepalive.
+Check API health and service status. Performs a real Qdrant collection read and a Postgres `SELECT 1`, and reports whether OpenAI is answering. Returns HTTP 503 (`"status": "degraded"`) if Qdrant, Postgres or OpenAI is unavailable. Search, Chat and MCP all embed the question with OpenAI first, so an OpenAI outage takes all three down. A daily Vercel cron (`vercel.json`) calls it as a keepalive.
+
+**OpenAI status** (`llm_client`, `api/src/observability/provider_status.py`) costs almost nothing:
+- Every real embedding or chat call records its outcome in Redis. Health uses that outcome when it is under 10 minutes old.
+- Otherwise health makes one 1-token embedding call (about $0.00000002, no retries, 5 s timeout). A Redis lock limits this to one probe per 10 minutes across all instances; without Redis, each instance caches the result for 60 s.
+- The probe is a billable call on purpose: free endpoints such as `models.list` still answer when the account has no credits.
+- Only failures that mean OpenAI isn't serving count: 401, 403, 429, 5xx, timeouts and connection errors. A 400 for one bad request does not.
+- Only the error code is stored and returned, never an error message.
 
 **Response** (HTTP 200):
 ```json
 {
   "status": "healthy",
-  "version": "2.0.0",
-  "timestamp": "2024-01-15T10:30:00.123456",
+  "version": "4.0.0",
+  "timestamp": "2026-11-30T10:30:00.123456",
   "services": {
     "vector_db": true,
     "redis_cache": true,
     "postgres": true,
     "llm_client": true
-  }
+  },
+  "errors": {},
+  "llm_checked_at": "2026-11-30T10:28:41.551000Z"
+}
+```
+
+**Response when OpenAI refuses calls** (HTTP 503):
+```json
+{
+  "status": "degraded",
+  "services": {"vector_db": true, "redis_cache": true, "postgres": true, "llm_client": false},
+  "errors": {"llm_client": "insufficient_quota"},
+  "llm_checked_at": "2026-11-30T10:28:41.551000Z"
 }
 ```
 
 **Service Status**:
 - `true`: Service is healthy and operational
-- `false`: Service is unavailable or unhealthy
+- `false`: Service is unavailable or unhealthy; `errors` gives the code (OpenAI's error code such as `insufficient_quota`, or `http_<status>`, `timeout`, `connection_error`)
+- `llm_checked_at`: when OpenAI's status was last observed (a real call or the probe); `null` if unknown
 
 ---
 

@@ -8,6 +8,7 @@ from loguru import logger
 
 from src.caching.stats_store import StatsStore
 from src.config_loader import get_config
+from src.observability import provider_status
 from src.observability.tracing import generation_kwargs, get_openai_client
 
 
@@ -179,8 +180,12 @@ class LLMClient:
         """Run ``call`` with exponential-backoff retries."""
         for attempt in range(self.max_retries):
             try:
-                return call()
+                result = call()
+                provider_status.record_success(self.stats_store)
+                return result
             except Exception as e:
+                if attempt >= self.max_retries - 1:
+                    provider_status.record_failure(self.stats_store, e)
                 if attempt < self.max_retries - 1:
                     wait_time = 2 ** attempt  # Exponential backoff
                     print(f"API error, retrying in {wait_time}s... ({str(e)[:100]})")

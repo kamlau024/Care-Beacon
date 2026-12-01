@@ -56,6 +56,7 @@ from src.mcp_server.limits import (
     mcp_cap_reached,
 )
 from src.mcp_server.schemas import AnswerMeta, AppliedSettings, CareBeaconAnswer, ErrorInfo
+from src.logging_setup import log_failure
 from src.observability.tracing import flush
 
 MCP_PATH = "/api/mcp"
@@ -387,8 +388,9 @@ async def run_ask(
         return error_result(
             "timeout", "Care Beacon took too long to answer. Try again, or ask a narrower question."
         )
-    except Exception:
-        logger.exception("ask_care_beacon failed")
+    except Exception as e:
+        # Not logger.exception: the message or locals could carry the question.
+        log_failure("ask_care_beacon", e)
         return error_result(
             "upstream_unavailable", "Care Beacon is temporarily unavailable. Try again later."
         )

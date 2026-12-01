@@ -14,6 +14,14 @@ def client():
     return TestClient(app)
 
 
+@pytest.fixture(autouse=True)
+def openai_healthy():
+    """Health tests never call OpenAI; tests that need a failure patch it again."""
+    status = {"healthy": True, "code": None, "checked_at": 1764547200.0}
+    with patch("src.api.main.llm_health", return_value=status):
+        yield
+
+
 @pytest.fixture
 def mock_answer():
     """Create a mock generated answer."""
@@ -135,6 +143,22 @@ def test_health_503_when_postgres_down(client, mock_generator):
     assert r.status_code == 503
     assert r.json()["services"]["postgres"] is False
     assert r.json()["services"]["vector_db"] is True
+
+
+def test_health_503_when_openai_refuses_calls(client, mock_generator):
+    """2026-11-30: OpenAI returned 429 insufficient_quota while health said healthy."""
+    down = {"healthy": False, "code": "insufficient_quota", "checked_at": 1764547200.0}
+    with patch("src.api.main.db_healthy", return_value=True), \
+         patch("src.api.main.create_vector_database"), \
+         patch("src.api.main.get_answer_generator", return_value=mock_generator), \
+         patch("src.api.main.llm_health", return_value=down):
+        r = client.get("/api/health")
+    assert r.status_code == 503
+    body = r.json()
+    assert body["status"] == "degraded"
+    assert body["services"]["llm_client"] is False
+    assert body["errors"] == {"llm_client": "insufficient_quota"}
+    assert body["llm_checked_at"].startswith("2025-12-01")
 
 
 def test_old_health_path_is_gone(client):
@@ -962,3 +986,15 @@ def test_stderr_is_not_wrapped():
     assert type(sys.stderr).__name__ != "FilteredStderr"
     # pytest swaps sys.stderr, so also assert the wrapper class is gone
     assert not hasattr(src.api.main, "FilteredStderr")
+
+
+def test_api_version_matches_the_readme():
+    """/api/health and the README once disagreed (2.0.0 vs 4.0.0)."""
+    import re
+    from pathlib import Path
+
+    from src.api.main import API_VERSION
+
+    readme = (Path(__file__).resolve().parents[2] / "README.md").read_text()
+    versions = set(re.findall(r"\*\*(?:Current )?Version\*\*: (\d+\.\d+\.\d+)", readme))
+    assert versions == {API_VERSION}

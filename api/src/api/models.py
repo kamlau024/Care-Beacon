@@ -133,7 +133,7 @@ class HealthResponse(BaseModel):
         json_schema_extra={
             "example": {
                 "status": "healthy",
-                "version": "2.0.0",
+                "version": "4.0.0",
                 "timestamp": "2024-01-15T10:30:00Z",
                 "services": {
                     "vector_db": True,
@@ -150,6 +150,14 @@ class HealthResponse(BaseModel):
     services: Dict[str, bool] = Field(
         default_factory=dict,
         description="Status of dependent services"
+    )
+    errors: Dict[str, str] = Field(
+        default_factory=dict,
+        description="Error code per unhealthy service, e.g. {'llm_client': 'insufficient_quota'}",
+    )
+    llm_checked_at: Optional[datetime] = Field(
+        default=None,
+        description="When OpenAI's status was last observed (a real call or the probe)",
     )
 
 

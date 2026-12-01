@@ -393,6 +393,21 @@ def test_upstream_failure_is_a_short_tool_error(client, generator):
     assert "qdrant" not in err["message"].lower()
 
 
+def test_upstream_failure_log_has_no_question_text(client, generator):
+    from loguru import logger
+
+    lines = []
+    sink = logger.add(lines.append, format="{message}", diagnose=False)
+    try:
+        generator.generate_answer.side_effect = RuntimeError("echo: Why am I so tired?")
+        call(client, {"question": "Why am I so tired?"})
+    finally:
+        logger.remove(sink)
+    text = "\n".join(lines)
+    assert "ask_care_beacon failed: RuntimeError" in text
+    assert "tired" not in text
+
+
 def test_unknown_tool_is_a_tool_error(client):
     r = rpc(client, "tools/call", {"name": "nope", "arguments": {}}, name="nope")
     assert r.status_code == 200
