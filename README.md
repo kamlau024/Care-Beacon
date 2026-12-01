@@ -2,10 +2,11 @@
 
 A production Retrieval-Augmented Generation (RAG) system that answers patient questions about cancer from articles published by BC Cancer, the Canadian Cancer Society and Cleveland Clinic. Every answer cites the source paragraphs it was built from.
 
-It offers two ways to ask:
+It offers three ways to ask:
 
 - **Chat** (default): a multi-turn conversation with memory. Follow-up questions such as "What does that involve?" are rewritten into standalone searches, answers stream token by token, and every conversation is saved so it can be reopened later.
 - **Search**: a single question with a single cited answer, cached in Redis.
+- **MCP** (from Claude): add Care Beacon as a connector in Claude and ask in any conversation. Claude calls the `ask_care_beacon` tool, which returns the same cited answer as Search, with numbered citations and the disclaimer. Sign-in is OAuth through Descope; no API key is needed. See [Use Care Beacon from Claude](#use-care-beacon-from-claude-mcp).
 
 **Live:** https://care-beacon-health.vercel.app
 
@@ -18,9 +19,10 @@ serves answers; it does no crawling of its own. See
 
 - **Conversational RAG with memory.** Follow-up questions are rewritten using the conversation, retrieval runs on the rewritten query, and the answer is generated with a character-budgeted history. Threads and messages persist in Postgres (Neon).
 - **Streaming on serverless.** `POST /api/v1/chat` streams Server-Sent Events from a Python function on Vercel: progress stages (`rewriting` → `searching` → `ranking`), then citations, then answer tokens. The answer is saved even when the client disconnects mid-stream; a partial answer is stored as `interrupted`.
+- **An MCP server for AI assistants.** `POST /api/mcp` is a stateless Model Context Protocol server (Streamable HTTP, MCP 2026-07-28) with one read-only tool, `ask_care_beacon`. Claude signs in with OAuth 2.1 through Descope; Care Beacon is only the resource server and checks each RS256 access token's issuer, audience, expiry and `ask` scope. Each caller gets 10 calls a minute and 50 a day, under a separate $2/day MCP budget.
 - **Measured, not assumed.** A Langfuse evaluation harness with LLM judges gates each release. The latest gate: **19/19** safety refusals in multi-turn drift threads, **0.88** follow-up resolution, **0.96** grounded answers, about **$0.0007 per chat turn** ([results](evaluation/results/2026-11-12-phase1-gate.md)).
-- **Cost and abuse controls.** A daily LLM spend cap ($2/day by default), counted in Redis across all OpenAI calls; a per-IP rate limit at the Vercel firewall; admin endpoints behind an API key.
-- **Privacy by design.** No accounts: each browser holds an anonymous owner key, and traces carry only its SHA-256 pseudonym. Clients get generic error messages, and logs record only the error type, never database error text.
+- **Cost and abuse controls.** A daily LLM spend cap for Chat and Search ($2/day by default) and a separate one for MCP, both counted in Redis; a per-IP rate limit at the Vercel firewall that covers Search, Chat and MCP together; admin endpoints behind an API key.
+- **Privacy by design.** No accounts in the web app: each browser holds an anonymous owner key, and traces carry only its SHA-256 pseudonym. MCP callers sign in at Descope, and Care Beacon keeps only a one-way hash of their user id. Clients get generic error messages, and logs record the error type and stack frames, never question text or database error text.
 - **Tested end to end.** 617 API tests, 65 web tests and 32 evaluation-tooling tests, run in GitHub Actions on every push and pull request.
 
 ## Architecture
@@ -28,13 +30,14 @@ serves answers; it does no crawling of its own. See
 <a href="https://care-beacon-health.vercel.app/diagrams/architecture.html">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/architecture.dark.svg">
-  <img alt="Care-Beacon production architecture. A patient's browser reaches the Vercel route table, which sends /api/* to the FastAPI service and everything else to the Next.js web UI. In the FastAPI service, the answer generator checks a Redis cache, then calls a retrieval engine that searches Qdrant Cloud and uses OpenAI for embeddings and reranking, and calls OpenAI gpt-4o-mini to write the answer. A local ingest.py script loads the Vital-Atlas Markdown corpus into Qdrant." src="docs/diagrams/architecture.light.svg">
+  <img alt="Care-Beacon production architecture. A patient's browser reaches the Vercel route table, which sends /api/* to the FastAPI service and everything else to the Next.js web UI. In the FastAPI service, the answer generator checks a Redis cache, then calls a retrieval engine that searches Qdrant Cloud and uses OpenAI for embeddings and reranking, and calls OpenAI gpt-4o-mini to write the answer. Claude, as an MCP client, reaches the same route table with a bearer token; FastAPI passes POST /api/mcp to the MCP server, which checks the token against Descope's public keys and answers through the same answer generator as Search. A local ingest.py script loads the Vital-Atlas Markdown corpus into Qdrant." src="docs/diagrams/architecture.light.svg">
 </picture>
 </a>
 
 <sub>Click the diagram to open the interactive version: zoom, search, and links to the source code. Ctrl-click (⌘-click on Mac) to open it in a new tab.</sub>
 
 - **Two Vercel services behind one route table:** `/api/*` goes to the FastAPI `api` service; everything else goes to the Next.js `web` service.
+- **Three ways in, one answer pipeline:** the web UI's Chat and Search pages call `/api/v1/chat` and `/api/v1/ask`; Claude calls `/api/mcp`. The MCP server checks the caller's OAuth token, applies its limits, and answers through the same function as Search.
 - **Cited answers:** the answer generator checks Redis first, then retrieves passages from Qdrant Cloud and writes the answer with OpenAI `gpt-4o-mini`.
 - **Conversation storage:** chat threads and messages live in Neon Postgres, reached through its pooled connection string. Migrations are plain SQL files in `api/migrations/`.
 - **Observability:** optional Langfuse tracing records each step of a turn (rewrite, search, rerank, generation) with token cost.
@@ -73,6 +76,28 @@ Chat reuses the same retrieval and reranking as Search, with three additions: qu
 2. **Retrieve and rerank.** The query goes through the same embed → Qdrant → LLM rerank pipeline as Search, filtered by the thread's own source and similarity settings.
 3. **Generate with history.** The most recent turns that fit a 6,000-character budget are included, with old `[n]` citation markers stripped so they can't be confused with this turn's sources. Safety instructions are placed next to the question, where they hold up under multi-turn pressure.
 4. **Persist.** The user's message is saved before retrieval starts and the answer, with its citations and cost, once it completes. Changing a thread's settings adds a settings event to the conversation and applies to later turns only.
+
+### How the ask_care_beacon tool works
+
+MCP reuses the Search pipeline. What it adds sits in front of the pipeline (sign-in and limits) and after it (the answer is reshaped for an AI client).
+
+<a href="https://care-beacon-health.vercel.app/diagrams/mcp-sequence.html">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/mcp-sequence.dark.svg">
+  <img alt="Sequence of one ask_care_beacon call. Claude, signed in through Descope, posts a tools/call request with a bearer token to /api/mcp. The MCP guard checks the token's signature against Descope's public keys and its issuer, audience, expiry and ask scope. The tool checks the caller's per-minute and per-day limits and MCP's daily budget in Redis, then calls the same answer function as Search, capped at max_results passages. The answer generator checks the Redis cache and, on a miss, retrieves and reranks passages through Qdrant and OpenAI and writes the answer. The tool turns the inline citations into numbered markers and returns a structured result plus a Markdown copy." src="docs/diagrams/mcp-sequence.light.svg">
+</picture>
+</a>
+
+<sub>Click the diagram to open the interactive version: zoom, search, and links to the source code. Ctrl-click (⌘-click on Mac) to open it in a new tab.</sub>
+
+1. **Sign in once.** When you add the connector, Claude reads `/.well-known/oauth-protected-resource/api/mcp`, finds Descope as the authorization server, and signs you in. Care Beacon never sees your password or email; it only receives access tokens.
+2. **Check every request.** Before the MCP SDK sees a request, a guard accepts only `POST`, rejects foreign browser origins, and checks the bearer token. The token must be an RS256 token signed with a key from Descope's published key set, for this server's URL (`aud`), unexpired, and carrying the `ask` scope. A missing or bad token gets 401 with a `WWW-Authenticate` challenge that tells Claude where to sign in. The server is stateless: every call stands alone, so it fits a serverless function.
+3. **Apply the limits.** Per caller, identified by a hash of the token's subject: 10 calls a minute and 50 a day. MCP also has its own daily budget ($2.00). Its spend is counted apart from Chat's, so a busy MCP day can't close Chat. The limits fail closed: if Redis can't be read, the call is refused rather than let through.
+4. **Answer through the Search pipeline.** The tool calls the same function as `POST /api/v1/ask`: cache check, embed, Qdrant, LLM rerank, then `gpt-4o-mini`. One difference: Search keeps every passage above the threshold, while MCP answers from at most `max_results` (default 5, at most 10), because the tool promises that many. `min_similarity` defaults to 0.5, as on the Search page, and `sources` can narrow the three sources.
+5. **Shape the result for an AI client.** Inline markers such as `[Source: Title - Section]` become `[n]`, where n is the source's position in the list, the same numbering the Search page shows. The tool returns structured content (`answer`, `answered`, `citations` with title, section, URL and excerpt, `disclaimer`, the settings applied, and cost and timing), plus a readable Markdown copy with a numbered Sources list. With `include_source_text`, each citation also carries the full passage, so Claude can quote it. If no passage passes the threshold, `answered` is `false` and no answer is generated.
+6. **Fail as tool errors.** Limits, a timeout (50 s, under the function's 60 s limit) and upstream failures come back as tool errors with a stable `code`, such as `rate_limited` (with `retry_after_s`), `daily_limit_reached` (with `resets_at`), `timeout` or `upstream_unavailable`, so Claude can explain them instead of retrying.
+
+Each call is traced in Langfuse as its own root span, `mcp_ask`, so the same live evaluators that score Search answers score it too. The full contract is in [docs/API.md](docs/API.md#mcp-server).
 
 Each diagram opens in an interactive viewer hosted on the live site, where you can zoom, search, focus on a component, and follow it to the source lines it was drawn from. The diagram sources live in [`docs/diagrams/`](docs/diagrams/).
 
