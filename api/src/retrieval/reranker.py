@@ -107,7 +107,7 @@ class LLMReranker:
 Question: {query}
 
 Each chunk shows the page it comes from. Scoring rule for the page:
-- If the question names a specific cancer or condition, chunks from pages about that condition are the most relevant.
+- If the question names a specific cancer or condition, any page about that condition counts as on-topic, including pages about its stages, types and statistics. Score those chunks by whether their text answers the question: a question comparing stages needs every stage it compares, and a question asking where to find more information is answered by references and further-reading sections.
 - If the question names NO specific cancer or condition, a chunk from a page about one specific cancer or condition (for example "Pilocytic Astrocytoma" or "Radiation therapy for lung cancer") scores at most 0.6, even when its text matches; pages about the topic in general score highest.
 
 Retrieved chunks:
