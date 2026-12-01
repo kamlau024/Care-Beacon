@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { History, Plus, Send, SlidersHorizontal } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
@@ -19,10 +19,37 @@ import { HistorySheet } from "./history-sheet"
 import { SettingsPanel } from "./settings-panel"
 import { Transcript, type DisplayMessage } from "./transcript"
 
+/** main's bottom padding in app/(app)/layout.tsx (pb-8), kept clear below the chat. */
+const CHAT_BOTTOM_GAP = 32
+const CHAT_MIN_HEIGHT = 360
+
+/**
+ * Sizes the chat to fill the window from wherever it starts down to main's bottom padding, so the page
+ * doesn't scroll and only the transcript does. The disclaimer above it changes height with the window
+ * width, so this measures instead of subtracting fixed heights.
+ */
+function useFitToWindow() {
+  const ref = useRef<HTMLDivElement>(null)
+  const [height, setHeight] = useState<number | null>(null)
+  useLayoutEffect(() => {
+    const fit = () => {
+      const el = ref.current
+      if (!el) return
+      const top = el.getBoundingClientRect().top + window.scrollY
+      setHeight(Math.max(CHAT_MIN_HEIGHT, Math.round(window.innerHeight - top - CHAT_BOTTOM_GAP)))
+    }
+    fit()
+    window.addEventListener("resize", fit)
+    return () => window.removeEventListener("resize", fit)
+  }, [])
+  return { ref, height }
+}
+
 let localCounter = 0
 const localId = (prefix: string) => `local-${prefix}-${++localCounter}`
 
 export function Chat() {
+  const fit = useFitToWindow()
   const [threadId, setThreadId] = useState<string | null>(null)
   const [messages, setMessages] = useState<DisplayMessage[]>([])
   const [settings, setSettings] = useState<ThreadSettings>(DEFAULT_SETTINGS)
@@ -207,12 +234,14 @@ export function Chat() {
     }
   }
 
-  // 9.5625rem (153px) covers the header (65px), main's top padding (16px), the disclaimer line and
-  // its gap (16px + 24px) and main's bottom padding (32px), so the chat fits the window without
-  // scrolling the page; only the transcript scrolls. Below `sm` the disclaimer wraps to two lines,
-  // hence 1rem more. Change these if any of those change.
+  // Until the first measurement, the class gives a close estimate: header (65px), main's top padding (16px),
+  // the disclaimer box and its gap (about 284px on phones, 164px on a laptop) and main's bottom padding (32px).
   return (
-    <div className="flex h-[calc(100dvh-10.5625rem)] min-h-[440px] flex-col sm:h-[calc(100dvh-9.5625rem)]">
+    <div
+      ref={fit.ref}
+      style={fit.height ? { height: fit.height } : undefined}
+      className="flex h-[calc(100dvh-24.8125rem)] min-h-[360px] flex-col sm:h-[calc(100dvh-17.3125rem)]"
+    >
       <div className="flex items-center justify-between gap-2 border-b pb-3">
         <Button variant="outline" size="sm" onClick={() => setHistoryOpen(true)}>
           <History /> History
