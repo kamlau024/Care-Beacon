@@ -1,0 +1,371 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "title": "How the ask_care_beacon Tool Answers",
+    "output": "docs/diagrams/mcp-sequence/mcp-sequence.html",
+    "viewBox": [
+      1060,
+      633
+    ],
+    "column_fit": "spread",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/kamlau024/Care-Beacon.git",
+      "provider": "github",
+      "link_mode": "web",
+      "revision": "79b0ca306da7be6182573f7aff5333b24d9d61df"
+    },
+    "legend": {
+      "entries": {
+        "dashed": {
+          "label": "OAuth setup"
+        }
+      }
+    }
+  },
+  "participants": [
+    {
+      "id": "claude",
+      "type": "external",
+      "label": "Claude",
+      "sublabel": "MCP client",
+      "sources": [
+        {
+          "path": "api/src/mcp_server/server.py",
+          "line": 65,
+          "label": "no Origin: server-to-server",
+          "end_line": 67
+        }
+      ]
+    },
+    {
+      "id": "descope",
+      "type": "external",
+      "label": "Descope",
+      "sublabel": "OAuth 2.1 · JWKS",
+      "sources": [
+        {
+          "path": "api/src/mcp_server/oauth.py",
+          "line": 141,
+          "label": "JWKS discovery",
+          "end_line": 160
+        },
+        {
+          "path": "api/src/mcp_server/oauth.py",
+          "line": 206,
+          "label": "JWKS cached per instance",
+          "end_line": 209
+        }
+      ]
+    },
+    {
+      "id": "guard",
+      "type": "backend",
+      "label": "MCP guard",
+      "sublabel": "POST /api/mcp",
+      "sources": [
+        {
+          "path": "api/src/mcp_server/server.py",
+          "line": 503,
+          "label": "POST, origin, auth",
+          "end_line": 540
+        },
+        {
+          "path": "api/src/mcp_server/server.py",
+          "line": 460,
+          "label": "_authorize",
+          "end_line": 490
+        },
+        {
+          "path": "api/src/mcp_server/oauth.py",
+          "line": 175,
+          "label": "verify iss, aud, exp, scope",
+          "end_line": 205
+        }
+      ]
+    },
+    {
+      "id": "tool",
+      "type": "backend",
+      "label": "ask_care_beacon",
+      "sublabel": "run_ask",
+      "sources": [
+        {
+          "path": "api/src/mcp_server/server.py",
+          "line": 201,
+          "label": "tool + arguments",
+          "end_line": 266
+        },
+        {
+          "path": "api/src/mcp_server/server.py",
+          "line": 294,
+          "label": "limits → answer → result",
+          "end_line": 413
+        },
+        {
+          "path": "api/src/mcp_server/format.py",
+          "line": 98,
+          "label": "[n] citations, Markdown",
+          "end_line": 154
+        }
+      ]
+    },
+    {
+      "id": "redis",
+      "type": "database",
+      "label": "Redis",
+      "sublabel": "limits · budget · cache",
+      "sources": [
+        {
+          "path": "api/src/mcp_server/limits.py",
+          "line": 52,
+          "label": "rate limit + MCP budget",
+          "end_line": 101
+        },
+        {
+          "path": "api/config/config.yaml",
+          "line": 115,
+          "label": "10/min, 50/day, $2/day",
+          "end_line": 120
+        }
+      ]
+    },
+    {
+      "id": "pipeline",
+      "type": "backend",
+      "label": "Search pipeline",
+      "sublabel": "answer_question()",
+      "sources": [
+        {
+          "path": "api/src/api/ask_service.py",
+          "line": 75,
+          "label": "shared with /api/v1/ask",
+          "end_line": 138
+        },
+        {
+          "path": "api/src/generation/answer_generator.py",
+          "line": 189,
+          "label": "generate_answer",
+          "end_line": 326
+        },
+        {
+          "path": "api/src/retrieval/retrieval_engine.py",
+          "line": 107,
+          "label": "Qdrant search, rerank, filter",
+          "end_line": 200
+        }
+      ]
+    },
+    {
+      "id": "openai",
+      "type": "external",
+      "label": "OpenAI",
+      "sublabel": "embed · rerank · answer",
+      "sources": [
+        {
+          "path": "api/src/embeddings/embedding_generator.py",
+          "line": 37,
+          "label": "embeddings client"
+        },
+        {
+          "path": "api/src/retrieval/reranker.py",
+          "line": 10,
+          "label": "LLM reranker",
+          "end_line": 21
+        },
+        {
+          "path": "api/src/generation/llm_client.py",
+          "line": 63,
+          "label": "chat client",
+          "end_line": 67
+        }
+      ]
+    }
+  ],
+  "messages": [
+    {
+      "id": "sign-in",
+      "from": "claude",
+      "to": "descope",
+      "y": 162,
+      "label": "sign in once (OAuth 2.1)",
+      "variant": "dashed"
+    },
+    {
+      "id": "token",
+      "from": "descope",
+      "to": "claude",
+      "y": 190,
+      "label": "access token · scope ask",
+      "variant": "return"
+    },
+    {
+      "id": "call",
+      "from": "claude",
+      "to": "guard",
+      "y": 220,
+      "label": "tools/call + Bearer token",
+      "variant": "emphasis"
+    },
+    {
+      "id": "jwks",
+      "from": "guard",
+      "to": "descope",
+      "y": 248,
+      "label": "fetch JWKS (cached per instance)",
+      "variant": "dashed"
+    },
+    {
+      "id": "verified",
+      "from": "guard",
+      "to": "tool",
+      "y": 278,
+      "label": "verified caller (hashed sub)",
+      "variant": "emphasis"
+    },
+    {
+      "id": "limits",
+      "from": "tool",
+      "to": "redis",
+      "y": 308,
+      "label": "rate limit · MCP budget",
+      "variant": "default"
+    },
+    {
+      "id": "allowed",
+      "from": "redis",
+      "to": "tool",
+      "y": 336,
+      "label": "under limits",
+      "variant": "return"
+    },
+    {
+      "id": "answer-call",
+      "from": "tool",
+      "to": "pipeline",
+      "y": 366,
+      "label": "answer_question(≤ max_results)",
+      "variant": "emphasis"
+    },
+    {
+      "id": "cache",
+      "from": "pipeline",
+      "to": "redis",
+      "y": 394,
+      "label": "cache get → miss",
+      "variant": "default"
+    },
+    {
+      "id": "openai-calls",
+      "from": "pipeline",
+      "to": "openai",
+      "y": 424,
+      "label": "embed · rerank · generate",
+      "variant": "default"
+    },
+    {
+      "id": "openai-back",
+      "from": "openai",
+      "to": "pipeline",
+      "y": 452,
+      "label": "scores · answer + cost",
+      "variant": "return"
+    },
+    {
+      "id": "result",
+      "from": "pipeline",
+      "to": "tool",
+      "y": 480,
+      "label": "answer + sources",
+      "variant": "return"
+    },
+    {
+      "id": "tool-result",
+      "from": "tool",
+      "to": "claude",
+      "y": 508,
+      "label": "structured result + Markdown, [n] citations",
+      "variant": "return"
+    }
+  ],
+  "activations": [
+    {
+      "participant": "descope",
+      "from": 158,
+      "to": 194,
+      "type": "external"
+    },
+    {
+      "participant": "guard",
+      "from": 220,
+      "to": 282,
+      "type": "backend"
+    },
+    {
+      "participant": "descope",
+      "from": 244,
+      "to": 256,
+      "type": "external"
+    },
+    {
+      "participant": "tool",
+      "from": 278,
+      "to": 512,
+      "type": "backend"
+    },
+    {
+      "participant": "redis",
+      "from": 304,
+      "to": 340,
+      "type": "database"
+    },
+    {
+      "participant": "pipeline",
+      "from": 366,
+      "to": 484,
+      "type": "backend"
+    },
+    {
+      "participant": "redis",
+      "from": 390,
+      "to": 402,
+      "type": "database"
+    },
+    {
+      "participant": "openai",
+      "from": 420,
+      "to": 456,
+      "type": "external"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "violet",
+      "title": "Sign-in and tokens",
+      "items": [
+        "Care Beacon is only the resource server: Descope signs users in and issues tokens",
+        "Each token is checked for an RS256 signature, issuer, audience (this server's URL), expiry and the ask scope",
+        "A missing or bad token gets 401 with a WWW-Authenticate challenge"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Limits fail closed",
+      "items": [
+        "Per caller: 10 calls a minute and 50 a day",
+        "MCP's own $2/day budget, counted apart from Chat",
+        "If Redis can't be read, the call is refused"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Same answers as Search",
+      "items": [
+        "Same cache, retrieval, rerank and model as /api/v1/ask",
+        "At most max_results passages (default 5); Search keeps every passage above the threshold",
+        "No passage above min_similarity: answered is false, with no generation call"
+      ]
+    }
+  ]
+}

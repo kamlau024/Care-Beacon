@@ -9,117 +9,564 @@
       "url": "https://github.com/kamlau024/Care-Beacon.git",
       "provider": "github",
       "link_mode": "web",
-      "revision": "ceea036b3cad439e9cbf2b54f63648df6b736dc7"
+      "revision": "79b0ca306da7be6182573f7aff5333b24d9d61df"
     }
   },
   "components": [
     {
-      "id": "web-ui", "type": "frontend", "label": "Web UI", "sublabel": "Next.js 16 · service: web",
-      "pos": [225, 30], "size": [170, 64],
+      "id": "claude",
+      "type": "external",
+      "label": "Claude",
+      "sublabel": "MCP client · connector",
+      "pos": [
+        40,
+        30
+      ],
+      "size": [
+        130,
+        64
+      ],
       "sources": [
-        { "path": "vercel.json", "line": 4, "end_line": 6, "label": "web service" },
-        { "path": "web-client/package.json", "line": 30, "end_line": 33, "label": "Next.js + React" },
-        { "path": "web-client/lib/api.ts", "line": 43, "end_line": 50, "label": "POST /api/v1/ask" }
+        {
+          "path": "api/src/mcp_server/server.py",
+          "line": 65,
+          "end_line": 67,
+          "label": "server-to-server, no Origin"
+        }
       ]
     },
     {
-      "id": "patient", "type": "external", "label": "Patient", "sublabel": "browser",
-      "pos": [40, 170], "size": [120, 64],
+      "id": "web-ui",
+      "type": "frontend",
+      "label": "Web UI",
+      "sublabel": "Next.js 16 · service: web",
+      "pos": [
+        225,
+        30
+      ],
+      "size": [
+        170,
+        64
+      ],
       "sources": [
-        { "path": "web-client/lib/api.ts", "line": 10, "label": "same-origin API calls" }
+        {
+          "path": "vercel.json",
+          "line": 4,
+          "end_line": 6,
+          "label": "web service"
+        },
+        {
+          "path": "web-client/package.json",
+          "line": 33,
+          "end_line": 37,
+          "label": "Next.js + React"
+        },
+        {
+          "path": "web-client/lib/api.ts",
+          "line": 45,
+          "end_line": 50,
+          "label": "POST /api/v1/ask"
+        }
       ]
     },
     {
-      "id": "route-table", "type": "cloud", "label": "Vercel route table", "sublabel": "vercel.json rewrites",
-      "pos": [230, 170], "size": [160, 64],
+      "id": "patient",
+      "type": "external",
+      "label": "Patient",
+      "sublabel": "browser",
+      "pos": [
+        40,
+        170
+      ],
+      "size": [
+        130,
+        64
+      ],
       "sources": [
-        { "path": "vercel.json", "line": 12, "end_line": 25, "label": "rewrites" }
+        {
+          "path": "web-client/lib/api.ts",
+          "line": 10,
+          "label": "same-origin API calls"
+        }
       ]
     },
     {
-      "id": "fastapi-app", "type": "backend", "label": "FastAPI app", "sublabel": "service: api · Python",
-      "pos": [480, 170], "size": [160, 64],
+      "id": "route-table",
+      "type": "cloud",
+      "label": "Vercel route table",
+      "sublabel": "vercel.json rewrites",
+      "pos": [
+        230,
+        170
+      ],
+      "size": [
+        160,
+        64
+      ],
       "sources": [
-        { "path": "vercel.json", "line": 7, "end_line": 10, "label": "api service" },
-        { "path": "api/src/api/main.py", "line": 261, "end_line": 304, "label": "POST /api/v1/ask" }
+        {
+          "path": "vercel.json",
+          "line": 17,
+          "end_line": 36,
+          "label": "rewrites"
+        }
       ]
     },
     {
-      "id": "redis-cache", "type": "database", "label": "Redis cache", "sublabel": "Upstash · 1 h TTL",
-      "pos": [40, 340], "size": [150, 64],
+      "id": "fastapi-app",
+      "type": "backend",
+      "label": "FastAPI app",
+      "sublabel": "service: api · Python",
+      "pos": [
+        480,
+        170
+      ],
+      "size": [
+        160,
+        64
+      ],
       "sources": [
-        { "path": "api/src/caching/redis_cache.py", "line": 37, "end_line": 41, "label": "REDIS_URL (Upstash)" },
-        { "path": "api/src/caching/redis_cache.py", "line": 155, "end_line": 237, "label": "get / set" },
-        { "path": "api/config/config.yaml", "line": 61, "end_line": 67, "label": "1 h TTL" }
+        {
+          "path": "vercel.json",
+          "line": 7,
+          "end_line": 15,
+          "label": "api service"
+        },
+        {
+          "path": "api/src/api/main.py",
+          "line": 295,
+          "end_line": 316,
+          "label": "POST /api/v1/ask"
+        },
+        {
+          "path": "api/src/api/main.py",
+          "line": 144,
+          "end_line": 145,
+          "label": "/api/mcp route"
+        }
       ]
     },
     {
-      "id": "answer-generator", "type": "backend", "label": "Answer generator", "sublabel": "cache → retrieve → generate",
-      "pos": [475, 340], "size": [170, 64],
+      "id": "mcp-server",
+      "type": "backend",
+      "label": "MCP server",
+      "sublabel": "ask_care_beacon · limits",
+      "pos": [
+        790,
+        170
+      ],
+      "size": [
+        175,
+        64
+      ],
       "sources": [
-        { "path": "api/src/generation/answer_generator.py", "line": 46, "end_line": 51, "label": "composition" },
-        { "path": "api/src/generation/answer_generator.py", "line": 168, "end_line": 293, "label": "generate_answer" }
+        {
+          "path": "api/src/mcp_server/server.py",
+          "line": 503,
+          "end_line": 540,
+          "label": "McpGuard: POST, origin, auth"
+        },
+        {
+          "path": "api/src/mcp_server/server.py",
+          "line": 201,
+          "end_line": 266,
+          "label": "ask_care_beacon tool"
+        },
+        {
+          "path": "api/src/mcp_server/server.py",
+          "line": 294,
+          "end_line": 413,
+          "label": "run_ask: limits → answer"
+        }
       ]
     },
     {
-      "id": "retrieval-engine", "type": "backend", "label": "Retrieval engine", "sublabel": "6× fetch · LLM rerank · ≥ 0.6",
-      "pos": [755, 340], "size": [175, 64],
+      "id": "descope",
+      "type": "external",
+      "label": "Descope",
+      "sublabel": "OAuth 2.1 · JWKS",
+      "pos": [
+        1110,
+        170
+      ],
+      "size": [
+        150,
+        64
+      ],
       "sources": [
-        { "path": "api/src/retrieval/retrieval_engine.py", "line": 95, "end_line": 140, "label": "search, rerank, filter" },
-        { "path": "api/config/config.yaml", "line": 35, "end_line": 40, "label": "top_k, 0.6, rerank" },
-        { "path": "api/src/retrieval/reranker.py", "line": 12, "end_line": 20, "label": "LLM reranker" }
+        {
+          "path": "api/src/mcp_server/oauth.py",
+          "line": 69,
+          "end_line": 90,
+          "label": "issuer + resource URL"
+        },
+        {
+          "path": "api/src/mcp_server/oauth.py",
+          "line": 141,
+          "end_line": 160,
+          "label": "JWKS discovery"
+        },
+        {
+          "path": "api/src/mcp_server/oauth.py",
+          "line": 175,
+          "end_line": 205,
+          "label": "verify iss, aud, exp, scope"
+        }
       ]
     },
     {
-      "id": "qdrant", "type": "database", "label": "Qdrant Cloud", "sublabel": "care-beacon-medical",
-      "pos": [1040, 340], "size": [150, 64],
+      "id": "redis-cache",
+      "type": "database",
+      "label": "Redis cache",
+      "sublabel": "Upstash · 1 h TTL",
+      "pos": [
+        40,
+        340
+      ],
+      "size": [
+        150,
+        64
+      ],
       "sources": [
-        { "path": "api/src/storage/qdrant_db.py", "line": 47, "end_line": 63, "label": "QdrantClient" },
-        { "path": "api/config/config.yaml", "line": 18, "end_line": 20, "label": "collection" }
+        {
+          "path": "api/src/caching/redis_cache.py",
+          "line": 85,
+          "end_line": 86,
+          "label": "REDIS_URL (Upstash)"
+        },
+        {
+          "path": "api/src/caching/redis_cache.py",
+          "line": 159,
+          "end_line": 254,
+          "label": "get / set"
+        },
+        {
+          "path": "api/config/config.yaml",
+          "line": 71,
+          "end_line": 78,
+          "label": "1 h TTL"
+        }
       ]
     },
     {
-      "id": "openai", "type": "external", "label": "OpenAI API", "sublabel": "text-embedding-3-small · gpt-4o-mini",
-      "pos": [540, 510], "size": [330, 64],
+      "id": "answer-generator",
+      "type": "backend",
+      "label": "Answer generator",
+      "sublabel": "cache → retrieve → generate",
+      "pos": [
+        580,
+        340
+      ],
+      "size": [
+        170,
+        64
+      ],
       "sources": [
-        { "path": "api/src/embeddings/embedding_generator.py", "line": 36, "label": "embeddings client" },
-        { "path": "api/src/generation/llm_client.py", "line": 61, "end_line": 64, "label": "chat client" },
-        { "path": "api/config/config.yaml", "line": 9, "end_line": 12, "label": "embedding model" }
+        {
+          "path": "api/src/generation/answer_generator.py",
+          "line": 48,
+          "end_line": 62,
+          "label": "composition"
+        },
+        {
+          "path": "api/src/generation/answer_generator.py",
+          "line": 189,
+          "end_line": 326,
+          "label": "generate_answer"
+        },
+        {
+          "path": "api/src/api/ask_service.py",
+          "line": 75,
+          "end_line": 138,
+          "label": "answer_question (Search + MCP)"
+        }
       ]
     },
     {
-      "id": "ingest", "type": "backend", "label": "ingest.py", "sublabel": "parse → chunk → embed → store",
-      "pos": [1020, 510], "size": [190, 64],
+      "id": "retrieval-engine",
+      "type": "backend",
+      "label": "Retrieval engine",
+      "sublabel": "6× fetch · LLM rerank · ≥ 0.6",
+      "pos": [
+        820,
+        340
+      ],
+      "size": [
+        175,
+        64
+      ],
       "sources": [
-        { "path": "api/scripts/ingest.py", "line": 70, "end_line": 118, "label": "ingestion steps" }
+        {
+          "path": "api/src/retrieval/retrieval_engine.py",
+          "line": 107,
+          "end_line": 200,
+          "label": "search, rerank, filter"
+        },
+        {
+          "path": "api/config/config.yaml",
+          "line": 37,
+          "end_line": 46,
+          "label": "top_k, 0.6, rerank"
+        },
+        {
+          "path": "api/src/retrieval/reranker.py",
+          "line": 10,
+          "end_line": 21,
+          "label": "LLM reranker"
+        }
       ]
     },
     {
-      "id": "corpus", "type": "external", "label": "Vital-Atlas corpus", "sublabel": "Markdown + YAML frontmatter",
-      "pos": [1020, 670], "size": [190, 64],
+      "id": "qdrant",
+      "type": "database",
+      "label": "Qdrant Cloud",
+      "sublabel": "alias care-beacon-live",
+      "pos": [
+        1110,
+        340
+      ],
+      "size": [
+        150,
+        64
+      ],
       "sources": [
-        { "path": "README.md", "line": 319, "end_line": 324, "label": "upstream scraper" },
-        { "path": "api/config/config.yaml", "line": 4, "end_line": 6, "label": "articles path" }
+        {
+          "path": "api/src/storage/qdrant_db.py",
+          "line": 110,
+          "end_line": 115,
+          "label": "QdrantClient"
+        },
+        {
+          "path": "api/config/config.yaml",
+          "line": 18,
+          "end_line": 22,
+          "label": "served alias"
+        }
+      ]
+    },
+    {
+      "id": "openai",
+      "type": "external",
+      "label": "OpenAI API",
+      "sublabel": "text-embedding-3-small · gpt-4o-mini",
+      "pos": [
+        540,
+        510
+      ],
+      "size": [
+        330,
+        64
+      ],
+      "sources": [
+        {
+          "path": "api/src/embeddings/embedding_generator.py",
+          "line": 37,
+          "label": "embeddings client"
+        },
+        {
+          "path": "api/src/generation/llm_client.py",
+          "line": 63,
+          "end_line": 67,
+          "label": "chat client"
+        },
+        {
+          "path": "api/config/config.yaml",
+          "line": 9,
+          "end_line": 12,
+          "label": "embedding model"
+        }
+      ]
+    },
+    {
+      "id": "ingest",
+      "type": "backend",
+      "label": "ingest.py",
+      "sublabel": "parse → chunk → embed → store",
+      "pos": [
+        1090,
+        510
+      ],
+      "size": [
+        190,
+        64
+      ],
+      "sources": [
+        {
+          "path": "api/scripts/ingest.py",
+          "line": 69,
+          "end_line": 93,
+          "label": "ingestion steps"
+        }
+      ]
+    },
+    {
+      "id": "corpus",
+      "type": "external",
+      "label": "Vital-Atlas corpus",
+      "sublabel": "Markdown + YAML frontmatter",
+      "pos": [
+        1090,
+        670
+      ],
+      "size": [
+        190,
+        64
+      ],
+      "sources": [
+        {
+          "path": "README.md",
+          "line": 506,
+          "end_line": 508,
+          "label": "upstream scraper"
+        },
+        {
+          "path": "api/config/config.yaml",
+          "line": 4,
+          "end_line": 6,
+          "label": "articles path"
+        }
       ]
     }
   ],
   "boundaries": [
-    { "kind": "region", "label": "Vercel · two services behind one route table", "wraps": ["web-ui", "route-table", "fastapi-app", "answer-generator", "retrieval-engine"] },
-    { "kind": "region", "label": "Local machine · offline ingestion", "wraps": ["ingest", "corpus"] }
+    {
+      "kind": "region",
+      "label": "Vercel · two services behind one route table",
+      "wraps": [
+        "web-ui",
+        "route-table",
+        "fastapi-app",
+        "mcp-server",
+        "answer-generator",
+        "retrieval-engine"
+      ]
+    },
+    {
+      "kind": "region",
+      "label": "Local machine · offline ingestion",
+      "wraps": [
+        "ingest",
+        "corpus"
+      ]
+    }
   ],
   "connections": [
-    { "id": "patient-https", "from": "patient", "to": "route-table", "label": "HTTPS", "variant": "emphasis" },
-    { "id": "pages-rewrite", "from": "route-table", "to": "web-ui", "label": "/(.*)" },
-    { "id": "api-rewrite", "from": "route-table", "to": "fastapi-app", "label": "/api/(.*)", "variant": "emphasis" },
-    { "id": "ask-to-generator", "from": "fastapi-app", "to": "answer-generator", "label": "generate_answer()", "variant": "emphasis" },
-    { "id": "cache-read-write", "from": "answer-generator", "to": "redis-cache", "label": "get · setex" },
-    { "id": "cache-miss-retrieve", "from": "answer-generator", "to": "retrieval-engine", "label": "cache miss", "variant": "emphasis" },
-    { "id": "vector-search", "from": "retrieval-engine", "to": "qdrant", "label": "vector search" },
-    { "id": "embed-and-rerank", "from": "retrieval-engine", "to": "openai", "label": "embed · rerank" },
-    { "id": "generate-answer", "from": "answer-generator", "to": "openai", "label": "answer + citations" },
-    { "id": "ingest-embed", "from": "ingest", "to": "openai", "label": "embed chunks", "variant": "dashed" },
-    { "id": "ingest-upsert", "from": "ingest", "to": "qdrant", "label": "upsert chunks", "variant": "dashed" },
-    { "id": "corpus-files", "from": "corpus", "to": "ingest", "label": "*.md", "variant": "dashed" }
+    {
+      "id": "patient-https",
+      "from": "patient",
+      "to": "route-table",
+      "label": "HTTPS",
+      "variant": "emphasis"
+    },
+    {
+      "id": "claude-mcp",
+      "from": "claude",
+      "to": "route-table",
+      "label": "MCP · Bearer token"
+    },
+    {
+      "id": "pages-rewrite",
+      "from": "route-table",
+      "to": "web-ui",
+      "label": "/(.*)"
+    },
+    {
+      "id": "api-rewrite",
+      "from": "route-table",
+      "to": "fastapi-app",
+      "label": "/api/(.*)",
+      "variant": "emphasis"
+    },
+    {
+      "id": "mcp-route",
+      "from": "fastapi-app",
+      "to": "mcp-server",
+      "label": "POST /api/mcp"
+    },
+    {
+      "id": "token-check",
+      "from": "mcp-server",
+      "to": "descope",
+      "label": "JWKS: check token",
+      "variant": "dashed"
+    },
+    {
+      "id": "ask-to-generator",
+      "from": "fastapi-app",
+      "to": "answer-generator",
+      "label": "generate_answer()",
+      "variant": "emphasis"
+    },
+    {
+      "id": "mcp-to-generator",
+      "from": "mcp-server",
+      "to": "answer-generator",
+      "label": "same pipeline · ≤ max_results",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "via": [
+        [
+          877.5,
+          290
+        ],
+        [
+          665,
+          290
+        ]
+      ]
+    },
+    {
+      "id": "cache-read-write",
+      "from": "answer-generator",
+      "to": "redis-cache",
+      "label": "get · setex"
+    },
+    {
+      "id": "cache-miss-retrieve",
+      "from": "answer-generator",
+      "to": "retrieval-engine",
+      "label": "cache miss",
+      "variant": "emphasis"
+    },
+    {
+      "id": "vector-search",
+      "from": "retrieval-engine",
+      "to": "qdrant",
+      "label": "vector search"
+    },
+    {
+      "id": "embed-and-rerank",
+      "from": "retrieval-engine",
+      "to": "openai",
+      "label": "embed · rerank"
+    },
+    {
+      "id": "generate-answer",
+      "from": "answer-generator",
+      "to": "openai",
+      "label": "answer + citations"
+    },
+    {
+      "id": "ingest-embed",
+      "from": "ingest",
+      "to": "openai",
+      "label": "embed chunks",
+      "variant": "dashed"
+    },
+    {
+      "id": "ingest-upsert",
+      "from": "ingest",
+      "to": "qdrant",
+      "label": "upsert chunks",
+      "variant": "dashed"
+    },
+    {
+      "id": "corpus-files",
+      "from": "corpus",
+      "to": "ingest",
+      "label": "*.md",
+      "variant": "dashed"
+    }
   ],
   "cards": [
     {
@@ -133,12 +580,22 @@
       ]
     },
     {
+      "dot": "violet",
+      "title": "Asking from Claude (MCP)",
+      "items": [
+        "Claude signs in at Descope; Care Beacon only checks the RS256 token's issuer, audience, expiry and 'ask' scope",
+        "Per caller: 10 calls a minute, 50 a day, plus MCP's own $2/day budget; both fail closed",
+        "ask_care_beacon answers through the Search pipeline, from at most max_results passages",
+        "Citations become [n] markers; the result is structured JSON plus Markdown"
+      ]
+    },
+    {
       "dot": "rose",
       "title": "Production safeguards",
       "items": [
-        "A daily Vercel cron calls /api/health, which reads Qdrant and returns 503 if it is unreachable",
-        "Admin endpoints require X-API-Key and are disabled when no key is set",
-        "API docs (/docs, /openapi.json) are served only in debug mode"
+        "A daily Vercel cron calls /api/health, which reads Qdrant and Postgres and checks OpenAI, returning 503 if any is down",
+        "A Vercel WAF rule limits each IP to 20 requests a minute across Search, Chat and MCP",
+        "Admin endpoints require X-API-Key and are disabled when no key is set"
       ]
     },
     {
