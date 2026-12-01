@@ -1,10 +1,10 @@
 #!/bin/bash
-# Setup script for Care-Beacon Medical RAG System
+# Setup script for Care-Beacon Cancer Information RAG System
 
 set -e  # Exit on error
 
 echo "================================================"
-echo "Care-Beacon Medical RAG System - Setup"
+echo "Care-Beacon Cancer Information RAG System - Setup"
 echo "================================================"
 echo ""
 

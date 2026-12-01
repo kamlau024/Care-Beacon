@@ -1,6 +1,6 @@
 # Care-Beacon API Documentation
 
-Complete REST API documentation for the Care-Beacon Medical RAG System.
+Complete REST API documentation for the Care-Beacon Cancer Information RAG System.
 
 ## Table of Contents
 
@@ -59,7 +59,7 @@ Get API information and available endpoints.
 **Response** (HTTP 200):
 ```json
 {
-  "name": "Care-Beacon Medical RAG API",
+  "name": "Care-Beacon Cancer Information RAG API",
   "version": "2.0.0",
   "description": "Retrieval-Augmented Generation API for cancer information",
   "docs": "/docs",
