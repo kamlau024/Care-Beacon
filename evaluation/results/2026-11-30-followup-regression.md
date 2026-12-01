@@ -163,3 +163,25 @@ Three rounds, one preview per commit. All three datasets ran in every round.
 - Latency is unchanged: median first token about 5.5–5.9 s. One safety turn in v3 took
   36 s; its neighbours were normal, consistent with a cold start.
 
+### Search baseline (the dedupe also changes `/api/v1/ask`)
+
+[`search-baseline-2026-12-01-partial-answers`](https://us.cloud.langfuse.com/project/cmwd9i1q40dijad0khdkrzyd2/datasets/cmwda5yym00bkad0km15bj74d/runs/4873fd6a-efad-4999-ac7b-61a37a8fe663)
+on the v3 preview: grounded **0.782** (61/78), median `/ask` latency 8.07 s. The PR #40
+run on 2026-11-30 scored 0.808 (63/78). Only 75 of that run's scores could be read back
+from Langfuse, 60 of them passing.
+
+The 1–2 question gap looks like judge noise, not the dedupe:
+
+- Failures moved both ways: 6 questions fail only on this preview, 4 only in the PR #40
+  run, and 11 in both.
+- The preview-only failures are judge complaints about cited sources not matching, on
+  questions unlikely to have identical-text duplicates: fibre servings, recurrent breast
+  cancer, eye-removal support, sarcoma side effects, emotional dysregulation. One more is
+  a question with no sources at all.
+- Search's prompt didn't change.
+- Search baselines have ranged from 0.744 (gate) to 0.808 on unchanged Search code.
+
+This run's answers were written to the shared Redis cache (1 h TTL). Search's prompt is
+unchanged, so production would serve equivalent answers for those 78 questions until the
+entries expire.
+
