@@ -399,7 +399,7 @@ environment) and fail; use the `care-beacon` conda env's Python explicitly, or
 `make test`, which does this for you.
 
 **Current state** (2026-11-30): API 617 passed, 14 skipped (Postgres tests), 0 failed;
-web 65 passed; evaluation tooling 32 passed. `make test-db` runs the Postgres tests in an
+web 74 passed; evaluation tooling 32 passed. `make test-db` runs the Postgres tests in an
 isolated schema and refuses to run outside it.
 
 ## Evaluation
