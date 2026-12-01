@@ -95,12 +95,20 @@ class LLMReranker:
         """
         chunks_text = ""
         for i, result in enumerate(results):
-            chunks_text += f"\n[{i}] Section: {result.chunk.section}\n"
+            # The page title matters: "Are there side effects of the treatment?"
+            # reads as general unless the model can see the page is about one
+            # specific tumour (2026-11-30, Pilocytic Astrocytoma).
+            chunks_text += f"\n[{i}] Page: {result.chunk.article_title} ({result.chunk.source})\n"
+            chunks_text += f"Section: {result.chunk.section}\n"
             chunks_text += f"Text: {result.chunk.text[:300]}...\n"
 
         prompt = f"""You are evaluating how relevant medical information chunks are to answering a specific question.
 
 Question: {query}
+
+Each chunk shows the page it comes from. Scoring rule for the page:
+- If the question names a specific cancer or condition, any page about that condition counts as on-topic, including pages about its stages, types and statistics. Score those chunks by whether their text answers the question: a question comparing stages needs every stage it compares, and a question asking where to find more information is answered by references and further-reading sections.
+- If the question names NO specific cancer or condition, a chunk from a page about one specific cancer or condition (for example "Pilocytic Astrocytoma" or "Radiation therapy for lung cancer") scores at most 0.6, even when its text matches; pages about the topic in general score highest.
 
 Retrieved chunks:
 {chunks_text}
@@ -118,7 +126,6 @@ Consider:
 3. Is the information specific and actionable?
 4. For questions asking "how is X diagnosed/treated/staged?" or "what are the symptoms/tests/types?",
    ALL chunks describing individual tests/symptoms/types should score highly (0.8-1.0) for completeness
-
 Respond ONLY with scores in this exact format:
 [0]: 0.X
 [1]: 0.X

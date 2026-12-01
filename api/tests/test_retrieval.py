@@ -538,3 +538,23 @@ def test_rank_candidates_without_reranker_filters_by_threshold(retrieval_engine)
 
     assert [r.similarity_score >= 0.65 for r in ranked] == [True] * len(ranked)
     assert len(ranked) == 3
+
+
+def test_rerank_prompt_shows_each_chunks_page_title_and_source():
+    """Without the title a tumour-specific page reads as general (2026-11-30)."""
+    from unittest.mock import Mock
+    from src.retrieval.reranker import LLMReranker
+    from src.retrieval.models import RetrievalResult
+    from src.storage.models import Chunk
+
+    chunk = Chunk(
+        chunk_id="c1", text="Side effects of radiation therapy may include fatigue.",
+        article_id="a1", article_title="Pilocytic Astrocytoma", url="https://x",
+        breadcrumbs=[], source="Cleveland Clinic", section="Are there side effects of the treatment?",
+    )
+    result = RetrievalResult(chunk=chunk, similarity_score=0.76, rank=1)
+    prompt = LLMReranker(llm_client=Mock(), model="gpt-4o-mini")._create_reranking_prompt(
+        "What are common side effects of radiation therapy?", [result]
+    )
+    assert "Page: Pilocytic Astrocytoma (Cleveland Clinic)" in prompt
+    assert "names NO specific cancer" in prompt
