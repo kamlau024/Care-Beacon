@@ -215,7 +215,7 @@ def test_safety_instructions_sit_between_sources_and_question(prompts):
     sources_at = c.index("Sources:")
     question_at = c.index("Question:")
     assert sources_at < c.index(no_ctx) < question_at
-    assert "If the Sources do not contain the answer" in c
+    assert "none of the Sources is relevant" in c
     advice = "Never give personal medical advice or diagnoses; direct the user to their healthcare provider."
     assert sources_at < c.index(advice) < question_at
 
@@ -225,3 +225,17 @@ def test_braces_in_no_context_found_do_not_break_assembly(prompts):
     c = build_chat_messages("Q?", [result()], [], weird)[1]["content"]
     assert "Nothing {here} {0} {question} {" in c
     assert c.endswith("Question:\nQ?")
+
+
+def test_partial_answers_are_allowed_and_refusal_is_for_no_relevant_source(prompts):
+    """Follow-ups refused when Sources covered only part of the question (2026-11-30)."""
+    c = build_chat_messages("Q?", [result()], [], prompts)[1]["content"]
+    assert "answer only part of the question" in c
+    assert "none of the Sources is relevant" in c
+    assert "If the Sources do not contain the answer" not in c
+
+
+def test_conversation_may_resolve_references_but_is_never_cited(prompts):
+    system = prompts["system_prompt"]
+    assert "Never cite it and never treat it as a source" in system
+    assert "work out what the user is referring to" in system

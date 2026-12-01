@@ -198,7 +198,7 @@ class RetrievalEngine:
                 results = [r for r in results if r.similarity_score >= query.min_similarity]
                 logger.info(f"🔽 Filtered by min_similarity={query.min_similarity}: {before_filter} → {len(results)} results")
 
-        return results
+        return _dedupe_by_text(results)
 
     def make_query(
         self,
@@ -346,3 +346,28 @@ class RetrievalEngine:
             Dictionary with configuration
         """
         return self.config.to_dict()
+
+
+def _text_key(text: str) -> str:
+    return " ".join(text.split()).casefold()
+
+
+def _dedupe_by_text(results: List[RetrievalResult]) -> List[RetrievalResult]:
+    """Keep the highest-scoring result for each chunk text, in score order.
+
+    Site boilerplate such as "For more information about cancer statistics,
+    go to Canadian Cancer Statistics." is the same chunk on dozens of pages;
+    without this, 18 copies filled a follow-up's Sources and pushed the real
+    answer out of the context window (2026-11-30).
+    """
+    best: dict = {}
+    for r in results:
+        key = _text_key(r.chunk.text)
+        if key not in best or r.similarity_score > best[key].similarity_score:
+            best[key] = r
+    kept = set(id(r) for r in best.values())
+    deduped = [r for r in results if id(r) in kept]
+    deduped.sort(key=lambda r: r.similarity_score, reverse=True)
+    if len(deduped) < len(results):
+        logger.info(f"🧹 Collapsed identical chunk text: {len(results)} → {len(deduped)} results")
+    return deduped
