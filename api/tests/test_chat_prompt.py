@@ -251,3 +251,16 @@ def test_diagnosis_requests_are_not_partially_answered(prompts):
     assert "compare their symptoms" in c
     assert 'not even after "however"' in c
     assert "this overrides guideline 3" in prompts["system_prompt"]
+
+
+def test_general_follow_ups_are_not_treated_as_personal_advice(prompts):
+    """'What does that involve?' about heel-spur surgery got "I can't tell you" (2026-12-01)."""
+    c = build_chat_messages("Q?", [result()], [], prompts)[1]["content"]
+    assert "only when the question is about the user's own" in c
+    assert "what it involves" in c
+    # The general-question carve-out comes before the question itself
+    assert c.index("what it involves") < c.index("Question:")
+    assert "General questions about a condition" in prompts["system_prompt"]
+    # Concrete examples: abstract wording alone still declined general follow-ups
+    assert "Decide from the latest question alone" in c
+    assert '"Do those medicines work?"' in c
