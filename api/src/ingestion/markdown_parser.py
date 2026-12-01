@@ -12,6 +12,35 @@ from src.storage.models import Article, ArticleSection
 # A cleaned list-item line, as _clean_line writes it: "- text" or "1. text"
 LIST_LINE = re.compile(r'^(?:- |\d+[.)] )', re.MULTILINE)
 
+# --- Site navigation --------------------------------------------------------
+# About a quarter of the scraped corpus is site chrome repeated on every page
+# (ad notices, "Find a Doctor" buttons, tables of contents). Each copy embeds
+# to the same vector and crowds real content out of search results.
+_IMAGE = re.compile(r'!\[[^\]]*\]\([^)]*\)')
+_LINK = re.compile(r'\[([^\]]*)\]\([^)]*\)')
+# Link text that only points elsewhere, on any source
+_NAV_LINK_TEXT = re.compile(
+    r'^(learn more( on .*)?|find out more|read more|watch now|voir la vid[ée]o'
+    r'|back to top|cookie preferences|contact us( for more information)?'
+    r'|browse our videos and tips)\W*$',
+    re.IGNORECASE,
+)
+# Cleveland Clinic boilerplate that is not a bare link
+_CLEVELAND_CHROME = re.compile(
+    r'^(cleveland clinic is a non-profit academic medical center\. advertising on our site'
+    r'|care at cleveland clinic\W*$'
+    r'|contents\s*arrow down'
+    r'|medically reviewed\W*$'
+    r'|last reviewed on '
+    r'|learn more about the health library'
+    r'|copyright ©.*elsevier'
+    r'|note: introduction and additional common questions written)',
+    re.IGNORECASE,
+)
+# A Cleveland Clinic section that is all marketing: a blurb plus service buttons
+_CLEVELAND_CARE_SECTION = re.compile(r'^care at cleveland clinic', re.IGNORECASE)
+CLEVELAND_CLINIC = 'Cleveland Clinic'
+
 
 class MedicalArticleParser:
     """Parser for markdown files with YAML frontmatter."""
@@ -106,12 +135,12 @@ class MedicalArticleParser:
         else:
             date_scraped = datetime.now()
 
+        # Detect source from file path (navigation rules depend on it)
+        source = self._detect_source_from_path(file_path)
+
         # Parse content into sections
         content = post.content
-        sections = self._parse_sections(content)
-
-        # Detect source from file path
-        source = self._detect_source_from_path(file_path)
+        sections = self._parse_sections(content, source)
 
         # Create article
         article = Article(
@@ -127,11 +156,15 @@ class MedicalArticleParser:
 
         return article
 
-    def _parse_sections(self, content: str) -> List[ArticleSection]:
+    def _parse_sections(self, content: str, source: Optional[str] = None) -> List[ArticleSection]:
         """Parse markdown content into sections with paragraphs.
+
+        Site navigation lines are dropped (see ``_is_navigation_line``), and so
+        is Cleveland Clinic's "Care at Cleveland Clinic" marketing section.
 
         Args:
             content: Markdown content string
+            source: Source organization, for source-specific navigation rules
 
         Returns:
             List of ArticleSection objects
@@ -142,6 +175,8 @@ class MedicalArticleParser:
         current_section: Optional[ArticleSection] = None
         # (cleaned text, is_list_item) for the paragraph being collected
         current_paragraph_lines: List[Tuple[str, bool]] = []
+        # True while inside a section that is skipped whole, until the next heading
+        skipping_section = False
 
         def flush_paragraph() -> None:
             if current_paragraph_lines and current_section:
@@ -164,11 +199,18 @@ class MedicalArticleParser:
                 flush_paragraph()
                 flush_section()
 
-                current_section = ArticleSection(
-                    name=header_match.group(2).strip(),
+                name = header_match.group(2).strip()
+                skipping_section = (
+                    source == CLEVELAND_CLINIC and bool(_CLEVELAND_CARE_SECTION.match(name))
+                )
+                current_section = None if skipping_section else ArticleSection(
+                    name=name,
                     level=len(header_match.group(1)),
                     paragraphs=[]
                 )
+
+            elif skipping_section:
+                continue
 
             elif not line.strip():
                 # Empty line - end current paragraph
@@ -178,6 +220,10 @@ class MedicalArticleParser:
                 # Cleveland Clinic ad slot marker. It often sits between a
                 # lead-in and its list, which would keep them apart.
                 continue
+
+            elif self._is_navigation_line(line, source):
+                # Dropped like a blank line, so it never joins two paragraphs
+                flush_paragraph()
 
             elif current_section:
                 is_list_item = bool(self.list_item_pattern.match(line))
@@ -189,6 +235,39 @@ class MedicalArticleParser:
         flush_section()
 
         return sections
+
+    def _is_navigation_line(self, line: str, source: Optional[str]) -> bool:
+        """True for a line that only points elsewhere on the site.
+
+        - A line made only of links and images (not a list item) whose link
+          text is navigation wording ("Learn more on …", "Back to top") or is
+          empty. On Cleveland Clinic every such line is a service button
+          ("Find a Doctor and Specialists", "Get Kidney Care for a Child"). On
+          the other sources a standalone link can be content (a risk factor,
+          a resource title), so only navigation wording is dropped.
+        - Cleveland Clinic boilerplate: the advertising notice, the table of
+          contents bar, the review stamp and the drug-sheet copyright footer.
+
+        Referral sentences such as "For more information about cancer
+        statistics, go to Canadian Cancer Statistics." are kept: they answer
+        "where can I find more?" questions.
+        """
+        stripped = line.strip()
+        if self.list_item_pattern.match(line):
+            return False
+        if source == CLEVELAND_CLINIC and _CLEVELAND_CHROME.match(_LINK.sub(r"\1", stripped)):
+            return True
+        if "](" not in stripped:
+            return False
+        without_images = _IMAGE.sub("", stripped)
+        if re.search(r'\w', _LINK.sub("", without_images)):
+            return False  # prose around the link(s): a sentence, keep it
+        link_text = " ".join(_LINK.sub(r"\1", without_images).split())
+        return (
+            source == CLEVELAND_CLINIC
+            or not link_text
+            or bool(_NAV_LINK_TEXT.match(link_text))
+        )
 
     def _clean_line(self, line: str) -> str:
         """Clean a line of markdown formatting.
