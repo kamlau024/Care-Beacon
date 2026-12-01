@@ -785,3 +785,156 @@ def test_prose_link_keeps_text_without_url(parser, sample_markdown_file):
 
     assert "see this link." in all_text
     assert "example.com" not in all_text
+
+
+# --- Site navigation lines (2026-12-01) -------------------------------------
+# About a quarter of the corpus was text repeated on 20+ pages, mostly site
+# chrome. These tests pin which lines the parser drops and which it keeps.
+
+CLEVELAND_PAGE = """---
+title: "Heel Spurs"
+url: https://my.clevelandclinic.org/health/diseases/21965-heel-spurs
+date_scraped: 2025-11-15T00:00:00
+breadcrumbs: ["Health", "Diseases"]
+---
+
+# Heel Spurs
+
+Advertisement
+
+Cleveland Clinic is a non-profit academic medical center. Advertising on our site helps support our mission. We do not endorse non-Cleveland Clinic products or services. [Policy](https://health.clevelandclinic.org/advertising-policy)
+
+Care at Cleveland Clinic
+
+[Find a Doctor and Specialists](https://my.clevelandclinic.org/staff)
+
+[Make an Appointment](https://my.clevelandclinic.org/appointments)
+
+ContentsArrow Down[Overview](https://x#overview)[Symptoms and Causes](https://x#symptoms)
+
+### What is a heel spur?
+
+A heel spur is a bony growth on your [heel bone](https://my.clevelandclinic.org/health/body/heel).
+
+### How are heel spurs treated?
+
+Treatments include:
+
+- [Rest](https://my.clevelandclinic.org/health/rest)
+- Ice
+
+### A note from Cleveland Clinic
+
+Surgery is the only way to remove a heel spur.
+
+Learn more about the [Health Library](https://my.clevelandclinic.org/health/about) and our [editorial process](https://my.clevelandclinic.org/editorial).
+
+### Care at Cleveland Clinic
+
+Cleveland Clinic's orthopaedic providers can guide you through testing, treatment and beyond.
+
+![Doctor examining a foot.](https://my.clevelandclinic.org/foot.jpg)
+
+[Get Orthopaedic Care](https://my.clevelandclinic.org/orthopaedics)
+
+[](mailto:?subject=Heel%20Spurs)
+
+Medically Reviewed
+
+Last reviewed on 04/06/2023.
+
+Learn more about the [Health Library](https://my.clevelandclinic.org/health/about) and our [editorial process](https://my.clevelandclinic.org/editorial).
+
+#### References
+
+Copyright ©2025 Elsevier Inc. All Rights Reserved.
+
+Note: Introduction and Additional Common Questions written and medically approved by Cleveland Clinic professionals.
+
+[Terms of use](https://my.clevelandclinic.org/elsevier-terms-of-use).
+
+Smith J. Heel spurs. Foot Journal. 2020.
+"""
+
+CCS_PAGE = """---
+title: "Acute lymphoblastic leukemia statistics"
+url: https://cancer.ca/en/cancer-information/cancer-types/all/statistics
+date_scraped: 2025-11-15T00:00:00
+breadcrumbs: ["Cancer types"]
+---
+
+## Survival
+
+Learn about survival statistics for acute lymphoblastic leukemia (ALL).
+
+[ Learn more on Survival statistics for acute lymphoblastic leukemia](https://cancer.ca/en/survival)
+
+For more information about cancer statistics, go to [Canadian Cancer Statistics](https://cancer.ca/en/research/cancer-statistics).
+
+## Risk factors
+
+[Lynch syndrome](https://cancer.ca/en/lynch)
+
+[Cookie Preferences](https://cancer.ca/cookies)
+
+[Back to top](#top)
+"""
+
+
+def _texts(article):
+    return [p for s in article.sections for p in s.paragraphs]
+
+
+def _write(tmp_path, source_dir, content):
+    d = tmp_path / source_dir / "articles"
+    d.mkdir(parents=True)
+    path = d / "page.md"
+    path.write_text(content)
+    return path
+
+
+def test_cleveland_clinic_navigation_lines_are_dropped(parser, tmp_path):
+    article = parser.parse_file(_write(tmp_path, "cleveland-clinic", CLEVELAND_PAGE))
+    joined = "\n".join(_texts(article))
+    for chrome in (
+        "Advertising on our site",
+        "Care at Cleveland Clinic",
+        "Find a Doctor and Specialists",
+        "Make an Appointment",
+        "ContentsArrow Down",
+        "Overview",
+        "orthopaedic providers can guide you",
+        "Get Orthopaedic Care",
+        "Medically Reviewed",
+        "Last reviewed on",
+        "Health Library",
+        "Elsevier",
+        "Terms of use",
+        "Additional Common Questions",
+    ):
+        assert chrome not in joined, chrome
+
+
+def test_cleveland_clinic_content_is_kept(parser, tmp_path):
+    texts = _texts(parser.parse_file(_write(tmp_path, "cleveland-clinic", CLEVELAND_PAGE)))
+    assert "A heel spur is a bony growth on your heel bone." in texts
+    # A list item that is only a link is content, not navigation
+    assert "Treatments include:\n- Rest\n- Ice" in texts
+    assert "Surgery is the only way to remove a heel spur." in texts
+    # A heading after the "Care at Cleveland Clinic" section ends the skip
+    assert "Smith J. Heel spurs. Foot Journal. 2020." in texts
+    names = [s.name for s in parser.parse_file(_write(tmp_path / "b", "cleveland-clinic", CLEVELAND_PAGE)).sections]
+    assert "Care at Cleveland Clinic" not in names
+
+
+def test_ccs_navigation_links_are_dropped_and_content_kept(parser, tmp_path):
+    texts = _texts(parser.parse_file(_write(tmp_path, "canadian-cancer-society", CCS_PAGE)))
+    joined = "\n".join(texts)
+    assert "Learn more on" not in joined
+    assert "Cookie Preferences" not in joined
+    assert "Back to top" not in joined
+    # The teaser and the referral sentence answer "where can I find more?"
+    assert "Learn about survival statistics for acute lymphoblastic leukemia (ALL)." in texts
+    assert "For more information about cancer statistics, go to Canadian Cancer Statistics." in texts
+    # Outside Cleveland Clinic, a standalone link is content unless it is navigation wording
+    assert "Lynch syndrome" in texts
