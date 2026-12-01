@@ -916,7 +916,7 @@ def test_lifespan_startup_and_shutdown(capsys):
         captured = capsys.readouterr()
 
         # Verify startup messages are printed (lines 60-75)
-        assert "Care-Beacon Medical RAG API" in captured.out
+        assert "Care-Beacon Cancer Information RAG API" in captured.out
         assert "Version:" in captured.out
         assert "Answer generator initialized" in captured.out
         assert "Cache healthy: True" in captured.out

@@ -78,7 +78,7 @@ async def lifespan(app: FastAPI):
     """Manage application lifespan (startup and shutdown)."""
     # Startup
     print("=" * 70)
-    print("Care-Beacon Medical RAG API")
+    print("Care-Beacon Cancer Information RAG API")
     print("=" * 70)
     print(f"Version: {API_VERSION}")
     print(f"Environment: {'Development' if api_config.get('debug', False) else 'Production'}")
@@ -119,7 +119,7 @@ _is_debug = api_config.get("debug", False)
 
 # Create FastAPI app with lifespan
 app = FastAPI(
-    title="Care-Beacon Medical RAG API",
+    title="Care-Beacon Cancer Information RAG API",
     description="Retrieval-Augmented Generation API for cancer information from BC Cancer",
     version=API_VERSION,
     docs_url="/docs" if _is_debug else None,
@@ -200,7 +200,7 @@ async def general_exception_handler(request: Request, exc: Exception):
 async def root():
     """Root endpoint with API information."""
     return {
-        "name": "Care-Beacon Medical RAG API",
+        "name": "Care-Beacon Cancer Information RAG API",
         "version": API_VERSION,
         "description": "Retrieval-Augmented Generation API for cancer information",
         "docs": "/docs",

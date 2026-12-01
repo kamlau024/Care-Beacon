@@ -1,6 +1,6 @@
 # Care-Beacon Usage Examples & Tutorials
 
-Practical examples and tutorials for using the Care-Beacon Medical RAG API.
+Practical examples and tutorials for using the Care-Beacon Cancer Information RAG API.
 
 ## Table of Contents
 

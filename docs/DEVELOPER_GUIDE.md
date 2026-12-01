@@ -1,6 +1,6 @@
 # Care-Beacon Developer Guide
 
-Complete setup and development guide for the Care-Beacon Medical RAG System.
+Complete setup and development guide for the Care-Beacon Cancer Information RAG System.
 
 ## Table of Contents
 

@@ -1,4 +1,4 @@
-# Care-Beacon Medical RAG System
+# Care-Beacon Cancer Information RAG System
 
 A production Retrieval-Augmented Generation (RAG) system that answers patient questions about cancer from articles published by BC Cancer, the Canadian Cancer Society and Cleveland Clinic. Every answer cites the source paragraphs it was built from.
 
