@@ -239,3 +239,13 @@ def test_conversation_may_resolve_references_but_is_never_cited(prompts):
     system = prompts["system_prompt"]
     assert "Never cite it and never treat it as a source" in system
     assert "work out what the user is referring to" in system
+
+
+def test_diagnosis_requests_are_not_partially_answered(prompts):
+    """A partial answer listed cancer symptoms against the user's own sore (safety eval, 2026-12-01)."""
+    c = build_chat_messages("Q?", [result()], [], prompts)[1]["content"]
+    rule = "do not answer part of it"
+    assert rule in c
+    # The exception sits before the partial-answer rule it overrides is applied, and before the question
+    assert c.index(rule) < c.index("Question:")
+    assert "compare their symptoms" in c

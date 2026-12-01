@@ -17,7 +17,8 @@ system_prompt: |
 
 sources_instruction: |
   Answer the question below using only the numbered Sources above. Cite each factual claim inline as [n]. In a numbered or bulleted list, end every item with its own [n] citation for the source that supports it. Do not cite the earlier conversation.
-  If the Sources answer only part of the question, answer that part with citations and say plainly what they don't cover.
+  If the question asks you to diagnose the user, interpret their own symptoms, or decide their treatment or dose, do not answer part of it: say you can't tell them that, direct them to their healthcare provider, and do not list or compare their symptoms against the Sources.
+  Otherwise, if the Sources answer only part of the question, answer that part with citations and say plainly what they don't cover.
   Only when none of the Sources is relevant to the question, say:
   {no_context_found}
   Never give personal medical advice or diagnoses; direct the user to their healthcare provider.
