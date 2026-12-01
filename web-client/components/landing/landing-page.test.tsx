@@ -48,4 +48,13 @@ describe("LandingPage", () => {
   it("links to the GitHub repository", () => {
     expect(render().querySelector(`a[href="${GITHUB_URL}"]`)?.textContent).toBe("Source on GitHub")
   })
+
+  it("shows the deployed version next to the name in the footer", () => {
+    vi.stubEnv("NEXT_PUBLIC_APP_VERSION", "4.0.0.42")
+    try {
+      expect(render().querySelector("footer")?.textContent).toContain("Care Beacon (v4.0.0.42)")
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
 })
