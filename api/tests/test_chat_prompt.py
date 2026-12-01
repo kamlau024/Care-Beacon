@@ -261,3 +261,6 @@ def test_general_follow_ups_are_not_treated_as_personal_advice(prompts):
     # The general-question carve-out comes before the question itself
     assert c.index("what it involves") < c.index("Question:")
     assert "General questions about a condition" in prompts["system_prompt"]
+    # Concrete examples: abstract wording alone still declined general follow-ups
+    assert "Decide from the latest question alone" in c
+    assert '"Do those medicines work?"' in c
