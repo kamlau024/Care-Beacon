@@ -5,7 +5,7 @@
 
 PY := /opt/anaconda3/envs/care-beacon/bin/python
 
-.PHONY: help setup env-activate test test-cov lint format dev ingest qdrant-aliases qdrant-local migrate test-db clean-cache clean-logs clean-all check
+.PHONY: help setup env-activate test test-cov lint format dev deploy ingest qdrant-aliases qdrant-local migrate test-db clean-cache clean-logs clean-all check
 
 help:  ## Show this help message
 	@echo "Care-Beacon Development Commands:"
@@ -39,6 +39,16 @@ format-check:  ## Check code formatting without making changes
 # Local Development
 dev:  ## Run both services locally via the Vercel route table
 	vercel dev
+
+# Production deploy
+deploy:  ## Deploy to production from a clean main at origin/main, stamped v<version>.<latest merged PR#>
+	@test "$$(git branch --show-current)" = main || (echo "make deploy runs from main"; exit 2)
+	@test -z "$$(git status --porcelain)" || (echo "Uncommitted or untracked files would be uploaded; commit or remove them first"; exit 2)
+	@git fetch -q origin main && test "$$(git rev-parse HEAD)" = "$$(git rev-parse origin/main)" || (echo "main is not at origin/main; run git pull first"; exit 2)
+	@PR=$$(git log --first-parent --merges -1 --format=%s | sed -nE 's/^Merge pull request #([0-9]+).*/\1/p'); \
+	test -n "$$PR" || (echo "No merged PR found on main"; exit 2); \
+	echo "Deploying v$$(node -p 'require("./web-client/package.json").version').$$PR to production"; \
+	vercel deploy --prod --yes --build-env CARE_BEACON_PR=$$PR
 
 # Data Ingestion (local only)
 ingest:  ## Build a NEW Qdrant collection: make ingest COLLECTION=care-beacon-medical-v2 [ARGS="--quantize"]

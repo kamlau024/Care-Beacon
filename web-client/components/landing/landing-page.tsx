@@ -285,7 +285,7 @@ export function LandingPage() {
 
       <footer className="border-t">
         <div className="container max-w-6xl mx-auto flex flex-wrap justify-between gap-2 px-4 py-5 text-[13px] text-muted-foreground md:px-8">
-          <span>Care Beacon</span>
+          <span>Care Beacon (v{process.env.NEXT_PUBLIC_APP_VERSION})</span>
           <a href={GITHUB_URL} className="underline-offset-4 hover:underline" target="_blank" rel="noopener noreferrer">
             Source on GitHub
           </a>
