@@ -81,7 +81,7 @@ make ingest COLLECTION=care-beacon-medical-v2 ARGS="--quantize"   # same, with i
 
 Run `python scripts/check_chunks.py` (from `api/`) before a full run. It parses and chunks the whole corpus without embedding anything and reports lead-in-only chunks and leftover URLs.
 
-The parser drops site navigation before chunking (`MedicalArticleParser._is_navigation_line`). This took the corpus from 412,473 to 306,300 chunks on 2026-12-01.
+The parser drops site navigation before chunking (`MedicalArticleParser._is_navigation_line`). This took the corpus from 412,473 to 306,300 chunks; that build went live as `care-beacon-medical-v5` on 2026-12-01 (34 min local build, $0.35 of embeddings, 5.1 min copy at about 1,000 points/s, about 6 min of Search downtime, HNSW index done 7 min after the copy).
 
 - **Link-only lines that are not list items:**
   - On Cleveland Clinic, every one is a service button ("Find a Doctor and Specialists", "Get Kidney Care for a Child").

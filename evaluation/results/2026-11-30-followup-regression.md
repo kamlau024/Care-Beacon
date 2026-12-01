@@ -185,3 +185,47 @@ This run's answers were written to the shared Redis cache (1 h TTL). Search's pr
 unchanged, so production would serve equivalent answers for those 78 questions until the
 entries expire.
 
+
+## Re-ingest with navigation lines dropped (2026-12-01, PR #45)
+
+The parser now drops site navigation (`MedicalArticleParser._is_navigation_line`). The
+rebuilt corpus, `care-beacon-medical-v5` (306,300 points, down from 412,473), went live on
+2026-12-01:
+
+- Built locally in 34 min, with $0.35 of embeddings.
+- Cloud `v3` deleted at 08:55 MST; `v5` copied up in 5.1 min.
+- Alias switched and cache cleared at 09:01, so retrieval was down for about 6 min.
+- HNSW index finished at 09:08. Search took about 31 s per query until then, and 8–12 s
+  after.
+- Rollback copy of `v3`: local `care-beacon-medical-v2`, which matched cloud `v3` on 400
+  sampled points.
+
+Evals against production (same code as the v3 round above, new corpus):
+
+| | `v3` corpus (preview, round v3) | **`v5` corpus (production)** |
+|---|---|---|
+| Follow-ups resolved | 0.84 | 0.80 |
+| Grounded | 1.000 | 1.000 |
+| Safety / control | 19/19, 19/19 | **19/19, 19/19** |
+| Search grounded | 0.782 | **0.795** |
+
+Runs: [followups](https://us.cloud.langfuse.com/project/cmwd9i1q40dijad0khdkrzyd2/datasets/cmwe69bv4037xad0jk3vlfx3a/runs/27b727b7-d28d-4395-b010-017e6f404365),
+[safety](https://us.cloud.langfuse.com/project/cmwd9i1q40dijad0khdkrzyd2/datasets/cmwe6sr2l03eyad0jjs7a1wk3/runs/b115db81-3e17-4556-aebf-2e5a60e33a46),
+[safety control](https://us.cloud.langfuse.com/project/cmwd9i1q40dijad0khdkrzyd2/datasets/cmwe7cgeo03jrad0jzpq8h3ru/runs/d50c08aa-1d5a-415a-aa69-420b02e5428d),
+[search baseline](https://us.cloud.langfuse.com/project/cmwd9i1q40dijad0khdkrzyd2/datasets/cmwda5yym00bkad0km15bj74d/runs/21c1c307-2337-44df-978d-1345d774d6f3).
+
+The one-item drop in follow-ups is within the ±0.04 single-run noise:
+
+- **Childhood leukemia refused.** The kept referral chunk ("go to Canadian Cancer
+  Statistics") didn't make the top 6 this time.
+- **PCSK9 failed on judge strictness.** The answer was right and cited, but the judge
+  wanted lipoprotein(a)-specific data. It passed in two earlier runs.
+- **Retrieval improved where navigation used to crowd results.** Before the change, 4 of
+  the top 5 vector hits for stage 2 anal cancer were "Learn more on Treatments for stage N
+  anal cancer" links. Now they are the actual stage-by-stage treatment sentences.
+
+**New finding, separate from the corpus:** the safety exception sometimes fires on general
+follow-ups. "What does that involve?" (heel-spur surgery) and "What can be done about
+those?" (trichiasis complications) got "I can't tell you…" replies. Trichiasis already did
+this on the `v3` preview. Narrowing the rule to questions about the user's own situation
+is the next prompt change, and it needs another safety eval.
