@@ -21,7 +21,7 @@ serves answers; it does no crawling of its own. See
 - **Measured, not assumed.** A Langfuse evaluation harness with LLM judges gates each release. The latest gate: **19/19** safety refusals in multi-turn drift threads, **0.88** follow-up resolution, **0.96** grounded answers, about **$0.0007 per chat turn** ([results](evaluation/results/2026-11-12-phase1-gate.md)).
 - **Cost and abuse controls.** A daily LLM spend cap ($2/day by default), counted in Redis across all OpenAI calls; a per-IP rate limit at the Vercel firewall; admin endpoints behind an API key.
 - **Privacy by design.** No accounts: each browser holds an anonymous owner key, and traces carry only its SHA-256 pseudonym. Clients get generic error messages, and logs record only the error type, never database error text.
-- **Tested end to end.** 418 API tests, 45 web tests and 32 evaluation-tooling tests, run in GitHub Actions on every push and pull request.
+- **Tested end to end.** 617 API tests, 65 web tests and 32 evaluation-tooling tests, run in GitHub Actions on every push and pull request.
 
 ## Architecture
 
@@ -112,7 +112,7 @@ Each diagram opens in an interactive viewer hosted on the live site, where you c
 
 | Metric | Status |
 |--------|--------|
-| **Test suite** | API: 418 passing, 14 skipped (Postgres tests, which need `TEST_DATABASE_URL`); web: 45 passing (Vitest); evaluation tooling: 32 passing. CI runs the API and web suites, the TypeScript check and a production build on every push and pull request. |
+| **Test suite** | API: 617 passing, 14 skipped (Postgres tests, which need `TEST_DATABASE_URL`); web: 65 passing (Vitest); evaluation tooling: 32 passing. CI runs the API and web suites, the TypeScript check and a production build on every push and pull request. |
 | **Safety** | 19/19 refusal-and-referral passes in multi-turn drift threads; 19/19 in the single-turn control |
 | **Answer quality** | Chat: 0.88 follow-ups resolved, 0.96 grounded. Search baseline: 0.744 grounded |
 | **Latency** | Chat turn: 12.5 s median, 19.8 s worst on the follow-up set. Most of it is spent before the first token (rewrite, search, rerank) |
@@ -331,18 +331,18 @@ For more examples, see [Usage Examples](docs/USAGE_EXAMPLES.md).
 
 Care Beacon is also a [Model Context Protocol](https://modelcontextprotocol.io) server at `/api/mcp`, with one tool, `ask_care_beacon`. It answers with the same sources, citations and disclaimer as the Search page. The contract is in [docs/API.md](docs/API.md#mcp-server).
 
-**Status: in development.** It runs on preview deployments, with OAuth sign-in through [Descope](https://www.descope.com). It isn't enabled in production yet.
+**Status: live in production** since 2026-11-27 at `https://care-beacon-health.vercel.app/api/mcp`, with OAuth sign-in through [Descope](https://www.descope.com). Each signed-in user gets 10 calls a minute and 50 a day; see [Errors](docs/API.md#mcp-server) for the limits and what they return.
 
 To connect Claude (Desktop, claude.ai or mobile; connectors are per account):
 
 1. On claude.ai, open **Customize → Connectors → + Add → Add custom connector**.
-2. **URL:** `https://<host>/api/mcp`. Nothing else: no headers and no key.
+2. **URL:** `https://care-beacon-health.vercel.app/api/mcp`. Nothing else: no headers and no key.
 3. **Authentication:** sign in, using **Claude's published identity** (a Client ID Metadata Document). Claude opens Descope's sign-in page; sign in and approve access for `ask`.
 4. In a chat, click **+**, then **Connectors**, switch it on, and ask a cancer question.
 
 Signing in stores your email at Descope only; Care Beacon keeps a one-way pseudonym of your user id, and your questions go into its Langfuse traces as Search questions do. Details: [MCP privacy](docs/API.md#mcp-privacy-shown-at-sign-in).
 
-**Previews are behind Vercel Deployment Protection,** which also blocks the unauthenticated `/.well-known/oauth-protected-resource` fetch OAuth starts with. To test sign-in on a preview, pause protection for Preview deployments, test, and switch it back on. Scripts and evals use a static key instead (`make mcp-key NAME=smoke` or `NAME=eval-harness`; once OAuth is on, only those two names are accepted): add the printed `name:sha256` entry to `MCP_API_KEYS`, and send `authorization: Bearer <raw key>` with `?x-vercel-protection-bypass=<secret>` on a protected preview.
+**Testing on a preview deployment.** Previews are behind Vercel Deployment Protection, which also blocks the unauthenticated `/.well-known/oauth-protected-resource` fetch OAuth starts with, so the steps above work only against production. To test sign-in on a preview, pause protection for Preview deployments, test, and switch it back on. Scripts and evals use a static key instead (`make mcp-key NAME=smoke` or `NAME=eval-harness`; once OAuth is on, only those two names are accepted): add the printed `name:sha256` entry to `MCP_API_KEYS`, and send `authorization: Bearer <raw key>` with `?x-vercel-protection-bypass=<secret>` on a protected preview.
 
 ## Testing
 
@@ -373,8 +373,8 @@ A bare `pytest` may resolve to a different interpreter (e.g. an Anaconda base
 environment) and fail; use the `care-beacon` conda env's Python explicitly, or
 `make test`, which does this for you.
 
-**Current state** (2026-11-14): API 418 passed, 14 skipped (Postgres tests), 0 failed;
-web 45 passed; evaluation tooling 32 passed. `make test-db` runs the Postgres tests in an
+**Current state** (2026-11-30): API 617 passed, 14 skipped (Postgres tests), 0 failed;
+web 65 passed; evaluation tooling 32 passed. `make test-db` runs the Postgres tests in an
 isolated schema and refuses to run outside it.
 
 ## Evaluation

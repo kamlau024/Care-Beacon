@@ -1,18 +1,25 @@
 """Main FastAPI application for Care-Beacon RAG system."""
 
 import os
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Dict, Any
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Request, Response, status, Depends, Header
 from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
+from starlette.concurrency import run_in_threadpool
 from loguru import logger
+
+from src.logging_setup import configure_logging, log_failure
+
+# Before anything logs: no local variables (question text) in tracebacks.
+configure_logging()
 
 from src.generation.answer_generator import AnswerGenerator
 from src.caching.redis_cache import RedisCache
 from src.config_loader import get_config
+from src.observability.provider_status import openai_status
 from src.observability.tracing import flush
 from src.api.ask_service import InvalidSources, answer_question
 from src.storage.vector_db import create_vector_database
@@ -34,7 +41,7 @@ from src.api.models import (
 )
 
 # API Version
-API_VERSION = "2.0.0"
+API_VERSION = "4.0.0"  # keep in step with README.md "Current Version"
 
 # Load configuration
 config = get_config()
@@ -173,19 +180,9 @@ async def http_exception_handler(request: Request, exc: HTTPException):
 @app.exception_handler(Exception)
 async def general_exception_handler(request: Request, exc: Exception):
     """Handle general exceptions."""
-    # Always log the full error to console for debugging
-    import traceback
-    from loguru import logger
-
-    logger.error("=" * 70)
-    logger.error("UNHANDLED EXCEPTION IN API")
-    logger.error("=" * 70)
-    logger.error(f"Exception type: {type(exc).__name__}")
-    logger.error(f"Exception message: {str(exc)}")
-    logger.error(f"Request: {request.method} {request.url}")
-    logger.error("Full traceback:")
-    logger.error(traceback.format_exc())
-    logger.error("=" * 70)
+    # Type and stack only: the message or the request body could carry
+    # question text, which can include health details.
+    log_failure(f"{request.method} {request.url.path}", exc)
 
     return JSONResponse(
         status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -216,9 +213,32 @@ async def root():
     }
 
 
+def probe_openai() -> None:
+    """One minimal billable OpenAI call: a 1-token embedding, no retries.
+
+    Billable on purpose: free endpoints (``models.list``) still answer when the
+    account has no credits. Raises on any failure.
+    """
+    from openai import OpenAI
+
+    client = OpenAI(api_key=config.get_api_key("openai"), max_retries=0, timeout=5.0)
+    client.embeddings.create(
+        input="ok", model=config.get("embeddings.model", "text-embedding-3-small")
+    )
+
+
+def llm_health(generator: AnswerGenerator) -> Dict[str, Any]:
+    """OpenAI status for /api/health: last known outcome, or a rate-limited probe."""
+    return openai_status(generator.cache.stats_store, probe_openai)
+
+
 @app.get("/api/health", response_model=HealthResponse, tags=["Monitoring"])
 async def health_check(response: Response):
-    """Health check that performs a real Qdrant read and a Postgres SELECT 1.
+    """Health check: a real Qdrant read, a Postgres SELECT 1, and OpenAI's status.
+
+    OpenAI's status is the last real call's outcome, or (when that is older
+    than 10 minutes) a 1-token embedding probe that runs at most once per
+    10 minutes across all instances; see ``src/observability/provider_status``.
 
     A 200 from this endpoint proves the vector database is reachable, which is what
     makes it valid as the scheduled keepalive target. A cluster that has been
@@ -243,14 +263,19 @@ async def health_check(response: Response):
     postgres_healthy = db_healthy()
 
     generator = get_answer_generator()
+    llm = await run_in_threadpool(llm_health, generator)
     services = {
         "vector_db": vector_db_healthy,
         "redis_cache": generator.cache.is_healthy(),
         "postgres": postgres_healthy,
-        "llm_client": True,
+        "llm_client": llm["healthy"],
     }
+    errors = {}
+    if not llm["healthy"]:
+        errors["llm_client"] = llm["code"] or "unavailable"
 
-    all_healthy = vector_db_healthy and postgres_healthy
+    # Search, Chat and MCP all need OpenAI (every question is embedded first).
+    all_healthy = vector_db_healthy and postgres_healthy and llm["healthy"]
     if not all_healthy:
         response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
 
@@ -259,6 +284,11 @@ async def health_check(response: Response):
         version=API_VERSION,
         timestamp=datetime.now(),
         services=services,
+        errors=errors,
+        llm_checked_at=(
+            datetime.fromtimestamp(llm["checked_at"], tz=timezone.utc)
+            if llm["checked_at"] else None
+        ),
     )
 
 
@@ -289,20 +319,8 @@ async def ask_question(question_request: QuestionRequest):
     except HTTPException:
         raise
     except Exception as e:
-        # Log the full error with traceback
-        import traceback
-        from loguru import logger
-
-        logger.error("=" * 70)
-        logger.error("ERROR IN /api/v1/ask ENDPOINT")
-        logger.error("=" * 70)
-        logger.error(f"Exception type: {type(e).__name__}")
-        logger.error(f"Exception message: {str(e)}")
-        logger.error(f"Question: {question_request.question}")
-        logger.error(f"min_similarity: {question_request.min_similarity}")
-        logger.error("Full traceback:")
-        logger.error(traceback.format_exc())
-        logger.error("=" * 70)
+        # Never log the question: it can contain health details.
+        log_failure("/api/v1/ask", e)
 
         detail = "Failed to generate answer"
         if api_config.get("debug", False):

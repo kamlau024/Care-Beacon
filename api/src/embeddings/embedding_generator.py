@@ -6,6 +6,7 @@ from openai import OpenAI
 from openai import RateLimitError, APIError
 
 from src.caching.stats_store import StatsStore
+from src.observability import provider_status
 from src.storage.models import Chunk
 from src.config_loader import get_config
 
@@ -51,6 +52,20 @@ class EmbeddingGenerator:
         self.stats_store = stats_store or StatsStore(None)
 
     def embed_text(self, text: str) -> List[float]:
+        """Generate embedding for a single text, recording whether OpenAI answered.
+
+        Every Search, Chat and MCP request starts here, so this outcome is what
+        ``/api/health`` reports for ``llm_client`` (see provider_status).
+        """
+        try:
+            embedding = self._embed_text(text)
+        except Exception as e:
+            provider_status.record_failure(self.stats_store, e)
+            raise
+        provider_status.record_success(self.stats_store)
+        return embedding
+
+    def _embed_text(self, text: str) -> List[float]:
         """Generate embedding for a single text.
 
         Args:

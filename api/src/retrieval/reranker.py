@@ -36,7 +36,7 @@ class LLMReranker:
         Returns:
             Re-ranked list of results
         """
-        logger.info(f"🔄 Re-ranking {len(results)} results for query: {query[:50]}...")
+        logger.info(f"🔄 Re-ranking {len(results)} results")
 
         if not results:
             logger.info("No results to re-rank")

@@ -168,7 +168,7 @@ cd api && /opt/anaconda3/envs/care-beacon/bin/python -m pytest tests/ -k "test_a
 
 ### Current Test Status
 
-**The suite is green as of 2026-10-12.** Current baseline: **245 passed, 0 failed, 0 errors**. A new failure is a regression, not a pre-existing condition. Do not cite older figures (e.g. "6 failed, 239 passed," "100% coverage" or "284 tests passing") — they are stale and false. If the baseline changes, update it here and in `docs/TESTING.md` rather than assuming it's still accurate.
+**The suite is green as of 2026-11-30.** Current baselines: API **617 passed, 14 skipped (Postgres tests that need `TEST_DATABASE_URL`), 0 failed**, web **65 passed**, evaluation tooling **32 passed**. A new failure is a regression, not a pre-existing condition. Do not cite older figures (e.g. "597 passed," "418 passed," "245 passed," "6 failed, 239 passed," "100% coverage" or "284 tests passing") — they are stale and false. If the baseline changes, update it here and in `docs/TESTING.md` rather than assuming it's still accurate.
 
 ### Writing Tests
 
