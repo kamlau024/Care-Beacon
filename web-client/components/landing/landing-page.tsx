@@ -1,20 +1,23 @@
 import Link from "next/link"
+import type { ReactNode } from "react"
 import {
-  Activity,
   ArrowRight,
   BarChart3,
   MessageSquare,
+  Plug,
   Search,
   SlidersHorizontal,
-  TriangleAlert,
   type LucideIcon,
 } from "lucide-react"
+import { Disclaimer } from "@/components/disclaimer"
 import { Button } from "@/components/ui/button"
 import { SiteHeader } from "@/components/site-header"
 import { getCitationNumberStyle, getSourceBadgeStyle } from "@/lib/source-colors"
 import { cn } from "@/lib/utils"
 
 export const GITHUB_URL = "https://github.com/kamlau024/Care-Beacon"
+export const MCP_URL = "https://care-beacon-health.vercel.app/api/mcp"
+const MCP_SETUP_URL = `${GITHUB_URL}#use-care-beacon-from-claude-mcp`
 
 export const SOURCES = [
   {
@@ -47,7 +50,19 @@ const STEPS = [
   },
 ]
 
-const FEATURES: { icon: LucideIcon; title: string; body: string; href?: string; cta?: string }[] = [
+type Feature = {
+  icon: LucideIcon
+  title: string
+  body: string
+  href?: string
+  cta?: string
+  /** Opens in a new tab (an external page). */
+  external?: boolean
+  isNew?: boolean
+  steps?: ReactNode[]
+}
+
+const FEATURES: Feature[] = [
   {
     icon: MessageSquare,
     title: "Chat with follow-ups and History",
@@ -73,6 +88,27 @@ const FEATURES: { icon: LucideIcon; title: string; body: string; href?: string; 
     body: "See how big the library is, how many questions have been asked and what running Care Beacon costs.",
     href: "/stats",
     cta: "Open Statistics",
+  },
+  {
+    icon: Plug,
+    title: "Ask from Claude (MCP)",
+    body: "Add Care Beacon to Claude Desktop as a connector and ask cancer questions in any conversation. You get the same cited answers as Search.",
+    isNew: true,
+    steps: [
+      <>
+        In Claude, open <strong>Customize → Connectors → Add custom connector</strong>.
+      </>,
+      <>
+        Paste <code className="break-all rounded bg-muted px-1 py-0.5 text-[13px]">{MCP_URL}</code>. No key needed.
+      </>,
+      <>Sign in when asked, and approve access.</>,
+      <>
+        In a chat, switch it on under <strong>+ → Connectors</strong> and ask your question.
+      </>,
+    ],
+    href: MCP_SETUP_URL,
+    cta: "Setup details",
+    external: true,
   },
 ]
 
@@ -102,17 +138,11 @@ export function LandingPage() {
       <SiteHeader />
 
       <main className="container max-w-6xl mx-auto px-4 md:px-8 pt-4 pb-12">
-        {/* Same line as on the app pages; scrolls away with the content. */}
-        <p className="mb-6 text-center text-xs text-muted-foreground">
-          ⚠️ For educational purposes only. Consult healthcare professionals for medical advice.
-        </p>
+        <Disclaimer className="mb-6" />
 
         {/* Hero */}
         <section className="flex flex-wrap items-center gap-12 py-4 md:py-12">
           <div className="flex min-w-0 flex-[1_1_440px] flex-col gap-5">
-            <div className="flex h-12 w-12 items-center justify-center rounded-xl border bg-muted">
-              <Activity className="h-[26px] w-[26px]" aria-hidden="true" />
-            </div>
             <h1 className="text-4xl font-bold leading-[1.1] tracking-tight md:text-[3.5rem]">
               Cancer information you can trace to the source.
             </h1>
@@ -201,16 +231,38 @@ export function LandingPage() {
         <section className="border-t py-14">
           <SectionHeading title="What you can do" />
           <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr))]">
-            {FEATURES.map(({ icon: Icon, title, body, href, cta }) => (
-              <div key={title} className="flex flex-col gap-2.5 rounded-xl border bg-card p-6">
+            {FEATURES.map(({ icon: Icon, title, body, href, cta, external, isNew, steps }) => (
+              <div key={title} className="relative flex flex-col gap-2.5 rounded-xl border bg-card p-6">
+                {isNew && (
+                  <span className="absolute right-4 top-4 rounded-full bg-blue-600 px-1.5 py-0.5 text-[10px] font-semibold uppercase leading-none tracking-wide text-white">
+                    New
+                  </span>
+                )}
                 <Icon className="h-[22px] w-[22px]" aria-hidden="true" />
                 <h3 className="text-lg font-semibold">{title}</h3>
                 <p className="text-sm text-muted-foreground">{body}</p>
-                {href && (
-                  <Link href={href} className="mt-auto pt-1.5 text-sm font-medium underline-offset-4 hover:underline">
-                    {cta} →
-                  </Link>
+                {steps && (
+                  <ol className="list-decimal space-y-1 pl-5 text-sm text-muted-foreground marker:text-foreground">
+                    {steps.map((step, i) => (
+                      <li key={i}>{step}</li>
+                    ))}
+                  </ol>
                 )}
+                {href &&
+                  (external ? (
+                    <a
+                      href={href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-auto pt-1.5 text-sm font-medium underline-offset-4 hover:underline"
+                    >
+                      {cta} →
+                    </a>
+                  ) : (
+                    <Link href={href} className="mt-auto pt-1.5 text-sm font-medium underline-offset-4 hover:underline">
+                      {cta} →
+                    </Link>
+                  ))}
               </div>
             ))}
           </div>
@@ -267,20 +319,6 @@ export function LandingPage() {
           </ol>
         </section>
 
-        {/* Disclaimer */}
-        <section aria-labelledby="disclaimer-heading" className="flex items-start gap-4 rounded-xl border bg-muted p-6">
-          <TriangleAlert className="mt-0.5 h-[22px] w-[22px] flex-none" aria-hidden="true" />
-          <div className="space-y-1.5">
-            <h2 id="disclaimer-heading" className="font-semibold">
-              For educational purposes only
-            </h2>
-            <p className="text-sm text-muted-foreground">
-              Care Beacon shares general information from published patient-education material. It is not medical
-              advice, cannot diagnose or treat any condition, and is not for emergencies. Talk to your doctor or care
-              team about your own situation. In an emergency, call 911 or your local emergency number.
-            </p>
-          </div>
-        </section>
       </main>
 
       <footer className="border-t">

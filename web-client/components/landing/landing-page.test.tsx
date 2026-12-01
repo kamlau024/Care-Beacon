@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server"
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/" }))
 
-import { GITHUB_URL, LandingPage, SOURCES } from "./landing-page"
+import { GITHUB_URL, LandingPage, MCP_URL, SOURCES } from "./landing-page"
 
 const render = () => {
   const div = document.createElement("div")
@@ -38,11 +38,29 @@ describe("LandingPage", () => {
     }
   })
 
-  it("shows the medical disclaimer, short and long", () => {
-    const text = render().textContent ?? ""
-    expect(text).toContain("For educational purposes only. Consult healthcare professionals for medical advice.")
+  it("opens with the full medical disclaimer, shown once", () => {
+    const page = render()
+    const notice = page.querySelector("main")?.firstElementChild
+    expect(notice?.getAttribute("aria-labelledby")).toBe("disclaimer-heading")
+    expect(page.querySelectorAll("#disclaimer-heading")).toHaveLength(1)
+    expect(page.textContent).not.toContain("Consult healthcare professionals for medical advice.")
+    const text = notice?.textContent ?? ""
     expect(text).toContain("is not medical advice")
     expect(text).toContain("not for emergencies")
+  })
+
+  it("has an MCP feature card, marked New, with Claude setup steps", () => {
+    const card = [...render().querySelectorAll("h3")].find((h) => h.textContent === "Ask from Claude (MCP)")
+      ?.parentElement
+    expect(card?.textContent).toContain("New")
+    expect(card?.querySelectorAll("ol li")).toHaveLength(4)
+    expect(card?.textContent).toContain(MCP_URL)
+    const setup = card?.querySelector(`a[href="${GITHUB_URL}#use-care-beacon-from-claude-mcp"]`)
+    expect(setup?.getAttribute("target")).toBe("_blank")
+  })
+
+  it("has no app icon above the hero headline", () => {
+    expect(render().querySelector("h1")?.previousElementSibling).toBeNull()
   })
 
   it("links to the GitHub repository", () => {
