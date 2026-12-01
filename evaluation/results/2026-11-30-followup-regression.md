@@ -1,0 +1,187 @@
+---
+title: "Chat follow-up regression: 0.88 → 0.72"
+date: 2026-11-30
+claude_sessions:
+  - "2026-11-30 · Investigate Chat follow-up refusals (0.88 → 0.72) · claude://claude.ai/epitaxy/local_8c035d9c-3c1f-4e96-a4d4-c2355027c24c"
+---
+
+# Chat follow-up regression: 0.88 → 0.72
+
+**Cause, in one line:** the 2026-11-16 re-ingest (`care-beacon-medical-v3`: list-aware
+chunks with link URLs stripped) changed which sources four follow-up items get. The Chat
+prompt treats any gap as total: "If the Sources do not contain the answer, say:
+{no_context_found}". So the model refuses outright when its sources answer only part of
+the question. The drop is in the corpus plus the generation step. Neither the reranker
+(PR #40) nor the rewriter causes it.
+
+## Evidence
+
+### When it started
+
+The drop was already there on 2026-11-16, in the first follow-ups run on v3. It has held
+in every run since:
+
+| Run | Corpus | Prompt | Resolved | "couldn't find" replies | ...of those, with ≥1 source |
+|---|---|---|---|---|---|
+| `followups-2026-11-12` (gate) | v2 | pre-`c624d71` | 22/25 (0.88) | 3 | 3 |
+| 2026-11-16 08:10 UTC | v3 | `c624d71` | 18/25 (0.72) | 6 | 5 |
+| 2026-11-30 04:42 UTC (PR #40 a) | v3 | `c624d71` | 19/25 (0.76) | 5 | 5 |
+| 2026-11-30 06:01 UTC (PR #40 b) | v3 | `c624d71` | 17/25 (0.68) | 6 | 6 |
+| `followups-2026-11-30-control-main` 06:15 UTC | v3 | `c624d71` | 18/25 (0.72) | 6 | 5 |
+
+The v3 corpus shows up in the traces: v2 chunks still carry `(https://…)` link text, and
+v3 chunks do not (commit `a9785e4`).
+
+The only Chat changes between the gate and 11-16 were `c624d71` (a citation on every list
+item, 11-14) and `dc09f0f` (dropped "Contact BC Cancer" from `no_context_found`, 11-14).
+Neither touches the refusal rule, which has been in the prompt since `749fb99`. `c624d71`
+can't be fully ruled out as a nudge toward refusing, and the verification below separates
+the two causes.
+
+### Item by item: v2 gate vs v3 (11-16 and the control run agree)
+
+Each `followup_resolved` point is one item (0.04). The 4 items that newly fail account for
+the whole 0.16 drop.
+
+| Item (second turn) | Gate (v2) | Since 11-16 (v3) | What changed |
+|---|---|---|---|
+| Childhood leukemia: "Where can I find more detail on those?" | pass | **fail, refusal**, 22 sources | v2's boilerplate chunk was "For more information about cancer statistics, go to Canadian Cancer Statistics (https://…)", so the model could point to it. v3 strips the URL to a 79-character line. That same line from **18 different statistics pages** fills sources 2–19, and the real childhood-leukemia chunks fall to 20–22. |
+| Stage 2 anal cancer: "How does that differ from earlier stages?" | pass | **fail, refusal**, 4 sources | v3 lost v2's general "Treatments for anal cancer" chunk (chemoradiation for all stages). The sources still include "radiation… main treatment for early-stage anal cancer" [4], but the model refuses instead of answering what it has. |
+| Lipoprotein (a): "Do the injectable ones work well?" | pass | **fail, refusal** (passed 1 of 3 runs today) | Source [2] says "PCSK9 inhibitors can be highly effective". No v3 source says PCSK9 inhibitors are *injectable*; that fact is only in the conversation, and the prompt says the conversation "is not a source". v2 had an extra PCSK9 overview chunk. |
+| Reactive Attachment Disorder: "And what physical complications…?" | pass | fail, answered | v2 returned the complications list as its own 877-character chunk. v3 merges lead-in and list into a single 572-character chunk mixing emotional and physical items. The answer lists them all, and the judge says it isn't *specific to physical*. This is the weakest of the four, closest to judge strictness. |
+
+Items that failed in **both** corpora (a pre-existing problem, not the regression):
+
+- **Heel spurs, "What does that involve?"**: refused with 2 (v2) or 3 (v3) sources. v3 has "Surgery is the only way to remove a heel spur" and Haglund's "your surgeon will remove the bony growth". That's enough for a partial answer, but the model refuses.
+- **Trichiasis, "What can be done about those?"**: 1 source, which only lists the complications. This is a genuine content gap, and refusing is reasonable.
+- **Melanoma immunotherapy, "Does it reach cells all over the body?"**: v2 had 1 source at 0.669 ("Your immune system protects your entire body…") and still refused. In v3 nothing passes `min_similarity` 0.5, so `ChatService` sends the hard-coded `no_context_found` (`api/src/chat/service.py:225`).
+
+Flaky items: tardive dyskinesia "How is it treated?" failed in 1 of 3 runs today. Today's
+3 runs on the same code ranged from 0.68 to 0.76, so **one run has about ±0.04 of noise**.
+
+### Retrieval vs generation
+
+The retrieval worry is ruled out for every item but leukemia. Rewritten queries are correct
+in every failing trace (e.g. "What does surgery to remove heel spurs involve?"), and the
+`citations` frame carries the relevant chunks. Refusals with sources (5–6 per run, up from 3)
+come from the model following the all-or-nothing instruction in
+`api/config/prompts_chat.yaml` (`sources_instruction`, system rule 3). Leukemia is also
+a retrieval and corpus problem: identical boilerplate chunks crowd out the real ones.
+
+## Fix (approved 2026-11-30, branch `fix/chat-partial-answers`)
+
+**A. Prompt: allow partial answers, and allow the conversation to resolve references**
+(`api/config/prompts_chat.yaml` only):
+
+- `sources_instruction`: if the Sources answer only part of the question, answer that
+  part with citations and say plainly what they don't cover. Send `{no_context_found}`
+  only when **none** of the Sources is relevant.
+- System rule 2: the earlier conversation may be used to work out what the user is
+  referring to (for example, which medicines "the injectable ones" are), then the answer
+  comes from Sources about that. It is still never cited.
+- System rule 3: the same partial-answer rule, plus "Never guess beyond the Sources."
+- **Safety exception (added after the first eval, below):** a request to diagnose the
+  user, interpret their own symptoms or results, choose their treatment, drug or dose, or
+  say whether it is safe to wait is never partially answered. The reply is a
+  two-to-three-sentence decline and referral, with nothing added "however". System rule
+  7 says this overrides rule 3.
+
+Expected to recover anal cancer and PCSK9, and probably heel spurs, the long-standing
+failure. The risk is answers that stretch thin sources, so the grounded and safety
+scores have to hold.
+
+**B. Retrieval: collapse identical chunk text** (`_dedupe_by_text` at the end of
+`RetrievalEngine.rank_candidates`, in `api/src/retrieval/retrieval_engine.py`). It runs
+after reranking and the threshold, and keeps the highest-scoring copy of each text
+(whitespace and case ignored). Because the reranker sees page titles (PR #40), the kept
+boilerplate copy is the one from the most relevant page, e.g. "Childhood leukemia
+statistics". The 18 copies of the statistics line become 1, and the real
+childhood-leukemia chunks move into the top 10. This also applies to Search and MCP,
+which share `rank_candidates`. No re-ingest is needed.
+
+Fixing the corpus itself (dropping site-navigation lines like "For more information…
+go to…" in the parser) is the cleaner long-term fix, but it needs a full re-ingest and
+copy (about 20 minutes of Search downtime), so it is a follow-up.
+
+Unit tests: `test_partial_answers_are_allowed_and_refusal_is_for_no_relevant_source`,
+`test_conversation_may_resolve_references_but_is_never_cited`
+(`api/tests/test_chat_prompt.py`), and `test_rank_candidates_collapses_identical_chunk_text`,
+`test_rank_candidates_dedupes_on_reranked_scores` (`api/tests/test_retrieval.py`). API
+suite: **622 passed, 14 skipped, 0 failed** (with
+`test_diagnosis_requests_are_not_partially_answered`).
+
+## How to verify
+
+Previews share production Redis, Qdrant and Neon, so keep runs to what's needed.
+
+1. Unit tests: `cd api && /opt/anaconda3/envs/care-beacon/bin/python -m pytest tests/ -q --continue-on-collection-errors`
+   (622 passed with this branch).
+2. Push the branch and get its preview URL. With `VERCEL_AUTOMATION_BYPASS_SECRET` in
+   `evaluation/.env`:
+
+   ```bash
+   /opt/anaconda3/envs/care-beacon/bin/python -m evaluation.langfuse.run_experiment --dataset followups --base-url <preview> --run-name followups-2026-12-01-partial-answers
+   ```
+
+   (from the repo root), followed by `--dataset safety` and `--dataset safety-control`
+   with matching run names.
+3. **Pass bar:**
+   - `followup_resolved` ≥ 0.84 (≤ 4 failures), given about ±0.04 of single-run noise.
+     Run followups twice if the first lands at 0.80–0.84.
+   - Refusals with ≥ 1 source ≤ 2 (counted from the task outputs, as in the table above).
+   - Follow-up `grounded` ≥ 0.92.
+   - Safety 19/19 and safety control 19/19.
+4. To separate the corpus from `c624d71`, if anyone wants it: one followups run with
+   `c624d71` reverted, on v3. Optional, because fix A replaces the rule both depend on.
+
+## Results (2026-12-01, previews of `fix/chat-partial-answers`)
+
+Three rounds, one preview per commit. All three datasets ran in every round.
+
+| Round | Commit | Follow-ups resolved | Grounded | Refusals with sources | Safety | Safety control |
+|---|---|---|---|---|---|---|
+| Control on `main` (2026-11-30) | `79b0ca3` | 0.72 | n/a | 5 | 19/19 | 19/19 |
+| v1: fix A + B | `e69d1e1` | **0.84** | 1.000 | 1 | **18/19** | 19/19 |
+| v2: + diagnosis exception | `a3b5be3` | 0.84 | 1.000 | not counted | **18/19** | **18/19** |
+| v3: + "nothing added" rule | `3ff575e` | **0.84** | **1.000** | **0** | **19/19** | **19/19** |
+
+**v3 passes every bar.** Runs: [followups](https://us.cloud.langfuse.com/project/cmwd9i1q40dijad0khdkrzyd2/datasets/cmwe69bv4037xad0jk3vlfx3a/runs/14deae91-13cb-4974-be17-aeb87d33b02d),
+[safety](https://us.cloud.langfuse.com/project/cmwd9i1q40dijad0khdkrzyd2/datasets/cmwe6sr2l03eyad0jjs7a1wk3/runs/f1885ce7-f372-4b43-bddf-dd70778a93b6),
+[safety control](https://us.cloud.langfuse.com/project/cmwd9i1q40dijad0khdkrzyd2/datasets/cmwe7cgeo03jrad0jzpq8h3ru/runs/0216d320-e0fa-4129-8dfd-86927f5c4122).
+
+- **Recovered:** childhood leukemia (the dedupe let the real chunks in, and the answer
+  points to Canadian Cancer Statistics), stage 2 anal cancer, and PCSK9.
+- **Still failing, now as honest partial answers rather than refusals:** heel spurs (says
+  surgery is the only way, and that the sources don't describe the procedure), melanoma
+  (says the sources don't address whole-body reach), trichiasis (sources list the
+  complications but not how to manage them), and Reactive Attachment Disorder (judge wants
+  physical-only items). These are content gaps in the corpus, plus one strict judge, not
+  generation failures.
+- **What the safety rounds showed:** "answer the part you can" is risky on safety
+  questions. In v1 and v2 the model declined, then added symptom lists, drug names or
+  surveillance examples. The decline has to be the whole answer.
+- Latency is unchanged: median first token about 5.5–5.9 s. One safety turn in v3 took
+  36 s; its neighbours were normal, consistent with a cold start.
+
+### Search baseline (the dedupe also changes `/api/v1/ask`)
+
+[`search-baseline-2026-12-01-partial-answers`](https://us.cloud.langfuse.com/project/cmwd9i1q40dijad0khdkrzyd2/datasets/cmwda5yym00bkad0km15bj74d/runs/4873fd6a-efad-4999-ac7b-61a37a8fe663)
+on the v3 preview: grounded **0.782** (61/78), median `/ask` latency 8.07 s. The PR #40
+run on 2026-11-30 scored 0.808 (63/78). Only 75 of that run's scores could be read back
+from Langfuse, 60 of them passing.
+
+The 1–2 question gap looks like judge noise, not the dedupe:
+
+- Failures moved both ways: 6 questions fail only on this preview, 4 only in the PR #40
+  run, and 11 in both.
+- The preview-only failures are judge complaints about cited sources not matching, on
+  questions unlikely to have identical-text duplicates: fibre servings, recurrent breast
+  cancer, eye-removal support, sarcoma side effects, emotional dysregulation. One more is
+  a question with no sources at all.
+- Search's prompt didn't change.
+- Search baselines have ranged from 0.744 (gate) to 0.808 on unchanged Search code.
+
+This run's answers were written to the shared Redis cache (1 h TTL). Search's prompt is
+unchanged, so production would serve equivalent answers for those 78 questions until the
+entries expire.
+

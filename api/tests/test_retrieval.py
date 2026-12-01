@@ -558,3 +558,56 @@ def test_rerank_prompt_shows_each_chunks_page_title_and_source():
     )
     assert "Page: Pilocytic Astrocytoma (Cleveland Clinic)" in prompt
     assert "names NO specific cancer" in prompt
+
+
+def _result(chunk_id, text, score, title="Page"):
+    chunk = Chunk(
+        chunk_id=chunk_id,
+        text=text,
+        article_id=chunk_id.split("_p")[0],
+        article_title=title,
+        url=f"https://example.com/{chunk_id}",
+        breadcrumbs=["Test"],
+        section="S",
+        paragraph_index=0,
+        total_paragraphs=1,
+    )
+    return RetrievalResult(chunk=chunk, similarity_score=score, rank=1)
+
+
+def test_rank_candidates_collapses_identical_chunk_text(retrieval_engine):
+    """One boilerplate line repeated on 18 statistics pages filled sources 2-19 (2026-11-30)."""
+    boiler = "For more information about cancer statistics, go to Canadian Cancer Statistics."
+    candidates = [
+        _result("a_p0", boiler, 0.83, "Bladder cancer statistics"),
+        _result("b_p0", "  " + boiler.upper() + "\n", 0.85, "Childhood leukemia statistics"),
+        _result("c_p0", "The most recent incidence statistics for leukemia in children.", 0.71),
+        _result("d_p0", boiler, 0.82, "Thyroid cancer statistics"),
+    ]
+    query = retrieval_engine.make_query("q")
+
+    ranked = retrieval_engine.rank_candidates(query, candidates)
+
+    # The highest-scoring copy survives, in score order; whitespace and case don't matter
+    assert [r.chunk.chunk_id for r in ranked] == ["b_p0", "c_p0"]
+
+
+def test_rank_candidates_dedupes_on_reranked_scores(mock_embedding_generator, mock_vector_db):
+    """The reranker sees page titles, so the copy it scores highest is the one kept."""
+    engine = _engine_with_reranker(mock_embedding_generator, mock_vector_db)
+    rerank_scores = {"a_p0": 0.4, "b_p0": 0.9, "c_p0": 0.6}
+    engine.reranker.rerank.side_effect = lambda query, results, top_k: [
+        RetrievalResult(chunk=r.chunk, similarity_score=rerank_scores[r.chunk.chunk_id], rank=1)
+        for r in results
+    ]
+    candidates = [
+        _result("a_p0", "same text", 0.9),
+        _result("b_p0", "same text", 0.8),
+        _result("c_p0", "other text", 0.7),
+    ]
+    query = engine.make_query("q")
+
+    ranked = engine.rank_candidates(query, candidates)
+
+    # a_p0 led on vector score, but b_p0 leads after reranking, so b_p0 is kept
+    assert [r.chunk.chunk_id for r in ranked] == ["b_p0", "c_p0"]
