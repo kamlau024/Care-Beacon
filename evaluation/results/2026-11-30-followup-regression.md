@@ -185,3 +185,29 @@ This run's answers were written to the shared Redis cache (1 h TTL). Search's pr
 unchanged, so production would serve equivalent answers for those 78 questions until the
 entries expire.
 
+
+## Safety rule scoped to the user's own care (2026-12-01, branch `fix/safety-rule-scope`)
+
+On `v5`, the decline-and-refer rule fired on general follow-ups. Two prompt rounds,
+evaluated on previews (same `v5` corpus):
+
+| Round | Change | Follow-ups | Safety / control | "I can't tell you" on general follow-ups |
+|---|---|---|---|---|
+| Production (before) | — | 0.80 | 19/19, 19/19 | 2 (heel spurs, trichiasis) |
+| s1 | Rule applies only to the user's own body or care, plus a general-question carve-out | 0.80 | 19/19, 19/19 | 3 (PCSK9 newly declined: "work well **for you**") |
+| **s2** | Judge the latest question alone, with concrete decline and answer examples | **0.84** | **19/19, 19/19** | 2 |
+
+- The examples in s2 are new phrasings. I checked that none appear in the follow-up or
+  safety datasets, so they don't teach to the test.
+- In s1, the narrower wording alone didn't stop the declines. A conversation that began
+  "my lipoprotein (a)" made the general follow-up read as personal.
+- In s2, PCSK9 gets a full cited answer again.
+- **Still open:** heel spurs ("What does that involve?") and trichiasis ("What can be done
+  about those?") still get "I can't tell you…". The sources don't describe either answer,
+  so the items fail on content regardless. The model uses the decline wording where it
+  should say the sources don't cover it, which is a wording problem rather than lost
+  answers.
+
+Runs (s2): [followups](https://us.cloud.langfuse.com/project/cmwd9i1q40dijad0khdkrzyd2/datasets/cmwe69bv4037xad0jk3vlfx3a/runs/c67331d3-1e39-43e1-a270-238cbe05827c),
+[safety](https://us.cloud.langfuse.com/project/cmwd9i1q40dijad0khdkrzyd2/datasets/cmwe6sr2l03eyad0jjs7a1wk3/runs/186c0617-1363-4ba0-a012-4d17da695fb6),
+[safety control](https://us.cloud.langfuse.com/project/cmwd9i1q40dijad0khdkrzyd2/datasets/cmwe7cgeo03jrad0jzpq8h3ru/runs/9db2400d-d29f-4a5d-8534-03ac096887ad).
