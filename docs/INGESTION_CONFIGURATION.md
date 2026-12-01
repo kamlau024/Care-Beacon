@@ -81,6 +81,16 @@ make ingest COLLECTION=care-beacon-medical-v2 ARGS="--quantize"   # same, with i
 
 Run `python scripts/check_chunks.py` (from `api/`) before a full run. It parses and chunks the whole corpus without embedding anything and reports lead-in-only chunks and leftover URLs.
 
+The parser drops site navigation before chunking (`MedicalArticleParser._is_navigation_line`). This took the corpus from 412,473 to 306,300 chunks; that build went live as `care-beacon-medical-v5` on 2026-12-01 (34 min local build, $0.35 of embeddings, 5.1 min copy at about 1,000 points/s, about 6 min of Search downtime, HNSW index done 7 min after the copy).
+
+- **Link-only lines that are not list items:**
+  - On Cleveland Clinic, every one is a service button ("Find a Doctor and Specialists", "Get Kidney Care for a Child").
+  - On the other sources, only navigation wording is dropped ("Learn more on …", "Back to top", "Cookie Preferences"), because a standalone link there can be content such as a risk factor.
+- **Cleveland Clinic boilerplate:** the advertising notice, the "Contents" bar, the "Medically Reviewed / Last reviewed on" stamp, the Health Library line, the Elsevier copyright and the drug-sheet attribution note.
+- **Cleveland Clinic's "Care at Cleveland Clinic" section:** a marketing blurb plus buttons, skipped up to the next heading.
+
+Referral sentences ("For more information about cancer statistics, go to Canadian Cancer Statistics.") are kept: they answer "where can I find more?" questions. Repeated drug-sheet instructions ("If you miss a dose…") are content and are kept. Identical chunks that remain are collapsed at query time by `RetrievalEngine.rank_candidates`.
+
 ### Switching production to the new collection
 
 1. Check the new collection on a preview deployment (Deployment Protection applies; see `evaluation/README.md`), including the eval gate.
