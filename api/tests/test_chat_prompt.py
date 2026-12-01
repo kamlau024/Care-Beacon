@@ -249,3 +249,5 @@ def test_diagnosis_requests_are_not_partially_answered(prompts):
     # The exception sits before the partial-answer rule it overrides is applied, and before the question
     assert c.index(rule) < c.index("Question:")
     assert "compare their symptoms" in c
+    assert 'not even after "however"' in c
+    assert "this overrides guideline 3" in prompts["system_prompt"]
