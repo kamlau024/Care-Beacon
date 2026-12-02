@@ -126,7 +126,7 @@ export function SearchInterface({
       {/* Search Input */}
       <Card>
         <CardHeader>
-          <CardTitle>Ask a Medical Question</CardTitle>
+          <CardTitle>Ask a Cancer Question</CardTitle>
           <CardDescription>
             Get evidence-based answers from trusted medical resources
           </CardDescription>
