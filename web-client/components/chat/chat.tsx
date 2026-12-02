@@ -39,6 +39,7 @@ function useFitToWindow() {
       setHeight(Math.max(CHAT_MIN_HEIGHT, Math.round(window.innerHeight - top - CHAT_BOTTOM_GAP)))
     }
     fit()
+    // Also fired by the disclaimer when it collapses or expands, which moves the chat's top.
     window.addEventListener("resize", fit)
     return () => window.removeEventListener("resize", fit)
   }, [])
