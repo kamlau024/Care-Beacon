@@ -2,16 +2,14 @@
 
 This document provides a comprehensive guide to the performance monitoring and optimization capabilities of Care-Beacon.
 
-**Important caveat before reading further**: the `/api/v1/performance*` endpoints described in the next section **do not exist in the current API** (`api/src/api/main.py`). The only monitoring endpoints that actually exist today are `GET /api/health` (a real Qdrant collection read, 503 if unreachable) and `GET /api/v1/stats` (LLM usage, cache performance, retrieval cost — see `api/src/api/main.py`). The root-level `scripts/benchmark_performance.py` and `scripts/profile_rag_pipeline.py` referenced below also call a plain `/health` path and the nonexistent `/api/v1/performance*` endpoints — they predate the current API surface and would need updating before they'd work again. This section is left in place because the underlying performance concepts (percentiles, cache hit rate, cost tracking) are still useful, but treat the specific endpoints, scripts, and self-hosted infrastructure (dedicated Redis/ChromaDB boxes) described here as historical, not current.
+**Important caveat before reading further**: the `/api/v1/performance*` endpoints described in the next section **do not exist in the current API** (`api/src/api/main.py`). The only monitoring endpoints that actually exist today are `GET /api/health` (a real Qdrant collection read, 503 if unreachable) and `GET /api/v1/stats` (LLM usage, cache performance, retrieval cost — see `api/src/api/main.py`). The old root-level benchmarking and profiling scripts (`scripts/benchmark_performance.py`, `scripts/profile_rag_pipeline.py`) called those nonexistent endpoints and have been removed. This section is left in place because the underlying performance concepts (percentiles, cache hit rate, cost tracking) are still useful, but treat the specific endpoints, scripts, and self-hosted infrastructure (dedicated Redis/ChromaDB boxes) described here as historical, not current.
 
 ## Table of Contents
 
 1. [Performance Monitoring System](#performance-monitoring-system)
-2. [Benchmarking Tools](#benchmarking-tools)
-3. [Profiling Tools](#profiling-tools)
-4. [Performance Metrics](#performance-metrics)
-5. [Optimization Strategies](#optimization-strategies)
-6. [Best Practices](#best-practices)
+2. [Performance Metrics](#performance-metrics)
+3. [Optimization Strategies](#optimization-strategies)
+4. [Best Practices](#best-practices)
 
 ---
 
@@ -119,226 +117,6 @@ Get metrics for the most recent requests.
 #### POST /api/v1/performance/reset
 
 Reset all performance metrics (useful before benchmarking).
-
----
-
-## Benchmarking Tools
-
-The `benchmark_performance.py` script provides comprehensive API benchmarking capabilities.
-
-### Basic Usage
-
-```bash
-# Run benchmark with default settings (10 questions, 1 iteration)
-python scripts/benchmark_performance.py
-
-# Run with custom settings
-python scripts/benchmark_performance.py --iterations 3 --questions 10
-
-# Reset metrics before benchmarking
-python scripts/benchmark_performance.py --reset --iterations 5
-
-# Use custom API URL
-python scripts/benchmark_performance.py --url http://production-api:8000
-```
-
-### Command-Line Options
-
-| Option | Default | Description |
-|--------|---------|-------------|
-| `--url` | `http://localhost:8000` | API base URL |
-| `--iterations` | `1` | Number of times to repeat question list |
-| `--questions` | `10` | Number of questions to use (max: 10) |
-| `--output` | `benchmark_results.json` | Output JSON file |
-| `--reset` | `False` | Reset performance metrics before benchmarking |
-
-### Example Output
-
-```
-BENCHMARK RESULTS
-============================================================
-
-Requests:
-  Total:      30
-  Successful: 30
-  Failed:     0
-
-Throughput:
-  Requests/sec: 1.25
-  Total time:   24.00s
-
-Response Times:
-  Mean:   1850ms
-  Median: 1600ms
-  Min:    850ms
-  Max:    4200ms
-  StdDev: 450ms
-  P95:    3200ms
-  P99:    3800ms
-
-Cache Performance:
-  Hits:     9
-  Misses:   21
-  Hit Rate: 30.0%
-
-Costs:
-  Total:   $0.375000
-  Average: $0.012500
-
-============================================================
-```
-
-### Interpreting Results
-
-**Response Times:**
-- **Mean/Median**: Average response time. Target: < 2000ms
-- **P95/P99**: 95th/99th percentile response times. Shows worst-case performance
-- **Standard Deviation**: Response time consistency. Lower is better
-
-**Cache Performance:**
-- **Hit Rate**: Percentage of requests served from cache
-  - < 20%: Cache is cold or questions are too varied
-  - 20-40%: Normal performance with varied questions
-  - > 40%: Excellent cache utilization
-
-**Throughput:**
-- **Requests/sec**: Number of requests processed per second
-- For sequential benchmark, this primarily measures response time
-- Target: > 0.5 rps (< 2000ms average response time)
-
----
-
-## Profiling Tools
-
-The `profile_rag_pipeline.py` script provides detailed profiling of RAG pipeline components.
-
-### Basic Usage
-
-```bash
-# Profile full RAG pipeline
-python scripts/profile_rag_pipeline.py --mode full --iterations 5
-
-# Profile cache operations
-python scripts/profile_rag_pipeline.py --mode cache
-
-# Profile vector search
-python scripts/profile_rag_pipeline.py --mode search
-
-# Profile everything
-python scripts/profile_rag_pipeline.py --mode all
-```
-
-### Profiling Modes
-
-#### 1. Full Pipeline Profiling (`--mode full`)
-
-Profiles the entire RAG pipeline including:
-- Cache check time
-- Vector database retrieval time
-- LLM generation time
-- Total end-to-end time
-
-**Example Output:**
-```
-PROFILING RESULTS
-============================================================
-
-Question: What are the symptoms of breast cancer?
-Iterations: 5
-
-Cache Check:
-  Mean:   2.50ms
-  Median: 2.20ms
-  Count:  2
-
-Retrieval:
-  Mean:   350ms
-  Median: 340ms
-  Count:  3
-
-Generation:
-  Mean:   1450ms
-  Median: 1420ms
-  Count:  3
-
-Total (Cached):
-  Mean:   3ms
-  Median: 2ms
-  Count:  2
-
-Total (Uncached):
-  Mean:   1850ms
-  Median: 1820ms
-  Count:  3
-
-Time Breakdown (Uncached):
-  Retrieval:  18.9% (350ms)
-  Generation: 78.4% (1450ms)
-  Other:      2.7%
-
-============================================================
-```
-
-**Interpretation:**
-- **Cache Check**: Very fast (< 5ms is excellent)
-- **Retrieval**: Vector search time (< 500ms is good)
-- **Generation**: LLM API call time (1000-2000ms is typical for GPT-4o-mini)
-- **Time Breakdown**: Shows which component is the bottleneck
-
-#### 2. Cache Profiling (`--mode cache`)
-
-Profiles Redis cache read/write operations.
-
-**Example Output:**
-```
-Cache Operations (100 iterations):
-
-Write Performance:
-  Mean:   0.850ms
-  Median: 0.800ms
-  Min:    0.500ms
-  Max:    3.200ms
-  P95:    1.500ms
-
-Read Performance:
-  Mean:   0.650ms
-  Median: 0.600ms
-  Min:    0.400ms
-  Max:    2.800ms
-  P95:    1.200ms
-```
-
-**Targets:**
-- Write: < 2ms mean
-- Read: < 1ms mean
-- If slower, check Redis connection and network latency
-
-#### 3. Vector Search Profiling (`--mode search`)
-
-Profiles vector similarity search against the configured database — that's Qdrant Cloud now, not ChromaDB (this script predates the Qdrant migration, so double-check it actually targets `create_vector_database()` rather than an old ChromaDB import before trusting numbers from it).
-
-**Example Output** (illustrative only — not re-measured against Qdrant Cloud):
-```
-Vector Search (50 iterations):
-Query: 'What are the symptoms of breast cancer?'
-Results per query: 5
-
-Search Performance:
-  Mean:   350ms
-  Median: 340ms
-  Min:    280ms
-  Max:    520ms
-  P95:    450ms
-  P99:    490ms
-```
-
-**Targets:**
-- Mean: < 500ms for < 10K documents
-- P95: < 800ms
-- If slower, consider:
-  - Reducing `top_k` parameter
-  - Choosing a Qdrant Cloud region closer to where the `api` Vercel function runs
-  - Upgrading past the Qdrant free tier if you're hitting its limits
 
 ---
 
@@ -460,7 +238,7 @@ There is no built-in P50/P90/P95/P99 latency tracking in the current API — `/a
 
 ### 2. Load Testing
 
-`scripts/benchmark_performance.py` and `scripts/profile_rag_pipeline.py` exist at the repo root but call stale paths (`/health` instead of `/api/health`, and the nonexistent `/api/v1/performance*`). Treat any numbers from them as unverified until they're updated to match the current API surface. There is no `scripts/compare_benchmarks.py` in this repository.
+There is no load-testing or benchmarking script in this repository; the old root-level ones called endpoints that no longer exist and were removed. Per-request latency is visible in Langfuse traces when tracing is on.
 
 ### 3. Cache Management
 
@@ -506,11 +284,7 @@ Before deploying to production, complete this checklist:
 
 **Symptoms:** P95 > 3000ms, average > 2500ms
 
-**Diagnosis:**
-```bash
-# Profile pipeline to find bottleneck
-python scripts/profile_rag_pipeline.py --mode full --iterations 10
-```
+**Diagnosis:** look at the slow request's Langfuse trace (when tracing is on). It times the embed, vector search and rerank steps and the OpenAI call separately.
 
 **Solutions:**
 - If retrieval is slow (> 500ms): Optimize vector search or reduce top_k
@@ -541,7 +315,7 @@ curl https://care-beacon-health.vercel.app/api/v1/stats | jq '.llm'
 
 **Solutions:**
 - Improve cache hit rate (biggest impact)
-- Reduce tokens per request (shorter prompts, fewer contexts — see `api/config/prompts.yaml` / `prompts_active.yaml`)
+- Reduce tokens per request (shorter prompts, fewer contexts — see `api/config/prompts.yaml`)
 - Consider a cheaper model (`gpt-4o-mini` is already the budget choice; see `api/config/config.yaml`)
 - Rate limiting is already in place — the Vercel WAF rule caps `/api/v1/ask` and `/api/v1/chat` together at 20 requests/60s per IP
 

@@ -254,7 +254,7 @@ Care-Beacon/
 └── README.md
 ```
 
-Current test count for `api/tests/`: **617 passed, 14 skipped (Postgres tests that need `TEST_DATABASE_URL`), 0 failed** (see `docs/TESTING.md`) — not the older test counts that appear in some historical docs under `docs/CHECKPOINT_*.md`.
+Current test count for `api/tests/`: **626 passed, 14 skipped (Postgres tests that need `TEST_DATABASE_URL`), 0 failed** (see `docs/TESTING.md`).
 
 ## Deployment Architecture
 

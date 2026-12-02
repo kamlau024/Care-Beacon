@@ -37,8 +37,6 @@ notebooks/
 .github/
 Makefile
 setup.sh
-fix_environment.sh
-install_dependencies.sh
 
 # Local env files hold real API keys and connection strings. Vercel's built-in
 # ignore list only covers .env.local, so without this a CLI deploy uploads .env.
