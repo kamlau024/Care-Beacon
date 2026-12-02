@@ -128,7 +128,7 @@ export function SearchInterface({
         <CardHeader>
           <CardTitle>Ask a Cancer Question</CardTitle>
           <CardDescription>
-            Get evidence-based answers from trusted medical resources
+            Get answers from trusted cancer information sources
           </CardDescription>
         </CardHeader>
         <CardContent>

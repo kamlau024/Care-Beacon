@@ -45,7 +45,15 @@ export function SiteHeader() {
         <div className="flex items-center gap-2 sm:gap-6">
           <Link href="/" aria-label="Care Beacon home" className="flex items-center gap-2">
             <Activity className="h-6 w-6" aria-hidden="true" />
-            <span className="sr-only text-xl font-bold sm:not-sr-only">Care Beacon</span>
+            {/* The version pill sits under "Beacon", right-aligned to its edge, so it reads as part of the logo. */}
+            <span className="sr-only sm:not-sr-only sm:flex sm:flex-col sm:items-end">
+              <span className="text-xl font-bold leading-6">Care Beacon</span>
+              {process.env.NEXT_PUBLIC_APP_VERSION && (
+                <span className="rounded-full bg-neutral-700 px-1.5 py-px text-[9px] font-medium leading-3 text-white">
+                  v{process.env.NEXT_PUBLIC_APP_VERSION}
+                </span>
+              )}
+            </span>
           </Link>
 
           <NavigationMenu>

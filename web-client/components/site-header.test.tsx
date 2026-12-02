@@ -53,3 +53,16 @@ describe("SiteHeader", () => {
     expect(current[0].getAttribute("href")).toBe(href)
   })
 })
+
+describe("SiteHeader version pill", () => {
+  it("shows the deployed version under the name, inside the home link", () => {
+    vi.stubEnv("NEXT_PUBLIC_APP_VERSION", "4.0.0.50")
+    try {
+      const home = render("/").querySelector('a[aria-label="Care Beacon home"]')
+      expect(home?.textContent).toContain("Care Beacon")
+      expect(home?.textContent).toContain("v4.0.0.50")
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
+})
