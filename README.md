@@ -103,7 +103,7 @@ Each diagram opens in an interactive viewer hosted on the live site, where you c
 
 ## Project Status
 
-**Current Version**: 4.0.0 - **Live in Production** (Vercel)
+**Current Version**: 4.0.0.52 - **Live in Production** (Vercel)
 
 ### Build history
 
@@ -621,5 +621,5 @@ Built by Kam — [github.com/kamlau024](https://github.com/kamlau024).
 
 ---
 
-**Last Updated**: 2026-11-12
-**Version**: 4.0.0 (Live in production on Vercel)
+**Last Updated**: 2026-12-01
+**Version**: 4.0.0.52 (Live in production on Vercel)
