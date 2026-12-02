@@ -479,7 +479,7 @@ care-beacon/
 ├── .vercelignore                        # Load-bearing: keeps upload under 15,000 files
 ├── Makefile
 ├── README.md
-└── CLAUDE.md / Gemini.md (this file)
+└── CLAUDE.md (this file)
 ```
 
 ## Next Steps

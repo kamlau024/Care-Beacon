@@ -1,6 +1,6 @@
 # Testing Guide for Care-Beacon
 
-Docker, docker-compose, and the container-based test workflow this document used to describe are gone. `scripts/run_tests.sh` (which shelled out to `docker exec care-beacon-api ...`) is stale and should not be used — it no longer has a container to run tests in. Tests run directly against the local conda environment instead.
+Docker, docker-compose, and the container-based test workflow this document used to describe are gone. Tests run directly against the local conda environment instead.
 
 ## Quick Start
 
@@ -148,4 +148,3 @@ def test_source_filtering(input, expected):
 
 - [Pytest Documentation](https://docs.pytest.org/)
 - [Pytest-Cov Documentation](https://pytest-cov.readthedocs.io/)
-- `docs/TEST_COVERAGE_REPORT.md` — a historical snapshot; not re-verified against the current baseline

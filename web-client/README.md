@@ -70,11 +70,9 @@ web-client/
 │   │   ├── button.tsx
 │   │   ├── card.tsx
 │   │   ├── input.tsx
-│   │   ├── badge.tsx
-│   │   └── tabs.tsx
+│   │   └── badge.tsx
 │   ├── search-interface.tsx   # Main search UI
 │   ├── stats-dashboard.tsx    # Statistics display
-│   ├── health-check.tsx       # Health monitoring
 │   ├── admin-controls.tsx     # Admin functions
 │   ├── theme-provider.tsx     # Theme context
 │   └── theme-toggle.tsx       # Dark/light mode toggle
