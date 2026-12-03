@@ -284,6 +284,38 @@ BASE_URL=https://<branch-preview>.vercel.app
 
 Unit tests (HTTP and judges mocked): `/opt/anaconda3/envs/care-beacon/bin/python -m pytest evaluation/langfuse/ -q`
 
+### Offline prompt replay (try a Chat prompt change without a preview)
+
+`evaluation/replay/` re-runs a finished `followups` / `safety` run against a candidate
+`prompts_chat.yaml`. It takes the exact `[system, user]` messages each item sent to the answer
+model (from Langfuse), swaps in the candidate's `system_prompt` and `sources_instruction`,
+calls the answer model directly with the settings in `config.yaml`, and scores the answers
+with the same judges. History, sources and question stay as recorded, so it tests the prompt
+alone, not retrieval or rewriting. Nothing is deployed and the shared Redis, Qdrant and Neon
+are not touched; it costs only OpenAI calls (about $0.05 per replay). Used for the
+content-gap rounds in `results/2026-11-30-followup-regression.md`.
+
+Needs the same `LANGFUSE_*` and `OPENAI_API_KEY` variables. Run from the repo root:
+
+```bash
+# 1. Fetch a run's items (window = when the eval ran; a few minutes, rate-limited)
+/opt/anaconda3/envs/care-beacon/bin/python -m evaluation.replay.fetch \
+  --since 2026-12-01T17:30:00Z --until 2026-12-02T00:00:00Z
+# 2. Replay with a candidate prompt (copy prompts_chat.yaml and edit the copy);
+#    --repeat runs matching items extra times, to see how often a flaky one flips
+/opt/anaconda3/envs/care-beacon/bin/python -m evaluation.replay.replay \
+  /path/to/candidate.yaml cand1 --repeat "heel spurs=4"
+# 3. Score it (and a baseline replay of the unchanged prompt, for comparison)
+/opt/anaconda3/envs/care-beacon/bin/python -m evaluation.replay.judge cand1
+```
+
+`--baseline` must be the prompt the recorded run used (default: the current
+`api/config/prompts_chat.yaml`). Items recorded with a different prompt, such as an earlier
+run inside the same window, are skipped and counted.
+Replay the unchanged prompt too: one item can differ from production by chance, so compare
+candidate against baseline replay, not against the production scores. Outputs go to
+`evaluation/replay/runs/` (gitignored, since they hold answers and sources).
+
 ## Live evaluators (Langfuse, on real traffic)
 
 The experiments above score fixed datasets. Live evaluators score real Search and Chat

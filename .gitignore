@@ -178,3 +178,6 @@ evaluation/.env
 
 # Claude Code local settings and preview config (per-developer, not project code)
 .claude/
+
+# Replay tool outputs (contain eval answers and sources)
+evaluation/replay/runs/
